@@ -1227,7 +1227,7 @@ function applyDcaTemplate(idx) {
   selectAsset(tpl.symbol, tpl.name, tpl.category);
   setTradeType('BUY');
   setTradeCurrency(tpl.currency);
-  document.getElementById('tradeTotalInput').value = String(tpl.amount).replace('.', ',');
+  document.getElementById('tradeQtyInput').value = String(tpl.amount).replace('.', ',');
   onTotalInputManual();
   showToast(`${tpl.symbol} düzenli alım şablonu uygulandı`);
 }
@@ -1555,7 +1555,6 @@ function renderAll() {
   renderDividendCalendar();
   populateZMonths();
   renderZReport();
-  renderMonthlySummary();
   updateTargetSumPreview();
 }
 
@@ -2319,6 +2318,15 @@ function switchTab(tab) {
       : 'nav-btn flex flex-col items-center gap-1 text-slate-400 hover:text-white';
   });
   if (tab === 'trade') syncTradePriceWithLive(false);
+  
+  // Aylık özet panelini kontrol et
+  const monthlyWrap = document.getElementById('monthlyPanel');
+  if (tab === 'zreport') {
+    if (ui.monthlyPanelOpen && monthlyWrap) {
+      monthlyWrap.classList.remove('hidden');
+      renderMonthlySummary();
+    } else if (monthlyWrap) monthlyWrap.classList.add('hidden');
+  } else if (monthlyWrap) monthlyWrap.classList.add('hidden');
 }
 
 function bindEvents() {
