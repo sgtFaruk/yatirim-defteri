@@ -1,0 +1,15 @@
+{
+  "name": "Yatırım Defteri",
+  "short_name": "Yatırım Defteri",
+  "start_url": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0e14",
+  "theme_color": "#0b0e14",
+  "description": "Kişisel portföy ve Z-raporu takip uygulaması",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    { "src": "icon-512.svg", "sizes": "512x512", "type": "image/svg+xml" },
+    { "src": "maskable-icon-512.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
