@@ -471,10 +471,16 @@
         </div>
       </div>
 
-    </section>
+    <!-- YİLLİK ÖZET EKLENDİ -->
+    <div id="yearlySummaryPanel" class="mt-3 pt-3 border-t border-[#1e2636] text-xs hidden">
+      <div class="flex items-center justify-between mb-1">
+        <span class="font-semibold text-slate-300">Yıllık Özet</span>
+        <span id="yearlySummaryText" class="text-slate-400">Veri yok</span>
+      </div>
+      <div id="yearlyTable" class="overflow-x-auto"></div>
+    </div>
 
-  </main>
-
+  </section> <!-- BÜTÜN section tagının sonu -->
   <!-- ==================== MODAL 1: VARLIK DETAY, GRAFİK, SİMÜLATÖR & ALARM ==================== -->
   <div id="assetDetailModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3">
     <div class="card w-full max-w-md p-4 space-y-3.5 max-h-[90vh] overflow-y-auto shadow-2xl">
@@ -1481,6 +1487,25 @@ function getMonthlySummary() {
   const sorted = Object.entries(months).sort().slice(-6);
   return sorted.map(([m, v]) => ({
     month: m,
+    buy: v.buy,
+    sell: v.sell,
+    div: v.div,
+    net: v.sell + v.div - v.buy
+  }));
+}
+  function getYearlySummary() {
+  const months = {};
+  const ordered = [...state.transactions].sort((a, b) => a.date.localeCompare(b.date));
+  ordered.forEach(tx => {
+    const y = tx.date.slice(0, 4); // yılı al
+    if (!months[y]) months[y] = { buy: 0, sell: 0, div: 0 };
+    if (tx.type === 'BUY') months[y].buy += tx.totalUSD;
+    else if (tx.type === 'SELL') months[y].sell += tx.totalUSD;
+    else if (tx.type === 'DIVIDEND') months[y].div += tx.totalUSD;
+  });
+  // Yılları sırala (en yeni üstte)
+  return Object.entries(months).sort((a, b) => b[0] - a[0]).map(([y, v]) => ({
+    year: y,
     buy: v.buy,
     sell: v.sell,
     div: v.div,
