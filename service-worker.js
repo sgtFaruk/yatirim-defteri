@@ -1,7 +1,10 @@
-const CACHE_NAME = 'yatirim-defteri-v2';
+const CACHE_NAME = 'yatirim-defteri-v3';
 const ASSETS = [
   './',
   './index.html',
+  './css/app.css',
+  './js/providers.js',
+  './js/app.js',
   './manifest.json',
   './icon-512.svg',
   './maskable-icon-512.svg'
@@ -26,11 +29,20 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (url.pathname.endsWith('/index.html') || url.pathname === '/index.html') {
-    event.respondWith(fetch(event.request));
+  // API/proxy isteklerini asla önbellekleme
+  if (url.pathname.startsWith('/api/') || url.origin !== self.location.origin) {
     return;
   }
+  // Uygulama dosyaları: önce ağdan taze al, çevrimdışıysa önbellekten ver
   event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
+    fetch(event.request)
+      .then((res) => {
+        if (res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return res;
+      })
+      .catch(() => caches.match(event.request))
   );
 });

@@ -1,0 +1,52 @@
+body {
+  background: radial-gradient(circle at top right, #111c30 0%, #0b0e14 45%, #090c11 100%);
+  background-attachment: fixed;
+  color: #e6edf3;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+.mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+.card {
+  background: linear-gradient(180deg, rgba(22, 29, 43, 0.92) 0%, rgba(17, 22, 33, 0.96) 100%);
+  border: 1px solid #1e283b;
+  border-radius: 16px;
+  box-shadow: 0 6px 24px -12px rgba(0, 0, 0, 0.55);
+}
+.glass-nav {
+  background: rgba(11, 14, 20, 0.92);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid #1e283b;
+}
+.modal-backdrop {
+  background: rgba(5, 8, 13, 0.84);
+  backdrop-filter: blur(8px);
+}
+input, select, textarea {
+  background: #0d121b;
+  border: 1px solid #253147;
+  color: #e6edf3;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.16);
+}
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-thumb { background: #263042; border-radius: 4px; }
+.change-up { color: #22c55e; }
+.change-down { color: #f43f5e; }
+.chart-wrap { position: relative; height: 220px; width: 100%; }
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 600;
+  background: rgba(59, 130, 246, 0.12);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.25);
+}
