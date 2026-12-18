@@ -417,17 +417,17 @@
         </div>
 
         <!-- TARİH & OTOMATİK KUR -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="min-w-0">
+        <div class="grid grid-cols-2 gap-2.5 items-end">
+          <div class="min-w-0 overflow-hidden">
             <label class="text-[11px] text-slate-400 block mb-1 truncate">İşlem Tarihi</label>
-            <input type="date" id="tradeDateInput" class="w-full px-2.5 py-2 rounded-xl text-xs mono" />
+            <input type="date" id="tradeDateInput" class="block w-full h-9 px-2.5 rounded-xl text-xs mono text-left" />
           </div>
-          <div class="min-w-0">
+          <div class="min-w-0 overflow-hidden">
             <div class="flex items-center justify-between gap-1 mb-1">
               <label class="text-[11px] text-slate-400 truncate">İşlem Günü Kur</label>
               <span id="histStatusTag" class="text-[10px] text-blue-400 shrink-0">Güncel</span>
             </div>
-            <input type="text" id="tradeFxInput" inputmode="decimal" class="w-full px-2.5 py-2 rounded-xl text-xs mono" />
+            <input type="text" id="tradeFxInput" inputmode="decimal" class="block w-full h-9 px-2.5 rounded-xl text-xs mono text-left" />
           </div>
         </div>
 
@@ -866,14 +866,14 @@
         <button type="button" id="btnCloseEditModal" class="p-1.5 rounded-lg bg-[#0d1117] text-slate-400 hover:text-white">✕</button>
       </div>
       <input type="hidden" id="editTxId" />
-      <div class="grid grid-cols-2 gap-2.5 text-xs">
-        <div class="min-w-0">
+      <div class="grid grid-cols-2 gap-2.5 items-end text-xs">
+        <div class="min-w-0 overflow-hidden">
           <label class="text-slate-400 block mb-1">İşlem Tarihi</label>
-          <input type="date" id="editTxDate" class="w-full px-2.5 py-2 rounded-xl mono" />
+          <input type="date" id="editTxDate" class="block w-full h-9 px-2.5 rounded-xl mono text-left" />
         </div>
-        <div class="min-w-0">
+        <div class="min-w-0 overflow-hidden">
           <label class="text-slate-400 block mb-1">İşlem Günü Kur</label>
-          <input type="text" id="editTxFx" inputmode="decimal" class="w-full px-2.5 py-2 rounded-xl mono" />
+          <input type="text" id="editTxFx" inputmode="decimal" class="block w-full h-9 px-2.5 rounded-xl mono text-left" />
         </div>
       </div>
       <div id="editQtyPriceGroup" class="grid grid-cols-2 gap-2.5 text-xs">
