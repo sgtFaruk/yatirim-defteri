@@ -1,13 +1,108 @@
+/* =====================================================================
+   YATIRIM DEFTERİ — PRO FINTECH TYPOGRAPHY & COLOR SYSTEM
+   Plus Jakarta Sans (UI) + JetBrains Mono (Tabular Numerals)
+   Obsidian Midnight Canvas + Top-Lit Slate Surfaces
+   ===================================================================== */
+:root {
+  --bg-canvas: #080b12;
+  --bg-card-top: rgba(20, 27, 42, 0.94);
+  --bg-card-bot: rgba(13, 18, 30, 0.98);
+  --bg-inset: #0b101b;
+  --border-card: rgba(148, 163, 184, 0.13);
+  --border-card-top: rgba(255, 255, 255, 0.08);
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
+  --accent-primary: #3b82f6;
+  --accent-glow: rgba(59, 130, 246, 0.22);
+  --gain: #10b981;
+  --loss: #f43f5e;
+}
+
 body {
-  background: radial-gradient(circle at top right, #111c30 0%, #0b0e14 45%, #090c11 100%);
+  background:
+    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(37, 99, 235, 0.16) 0%, transparent 65%),
+    radial-gradient(ellipse 55% 35% at 95% 5%, rgba(16, 185, 129, 0.08) 0%, transparent 60%),
+    var(--bg-canvas);
   background-attachment: fixed;
-  color: #e6edf3;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
   overflow-x: hidden;
+  letter-spacing: -0.01em;
 }
-input, select, textarea { min-width: 0; max-width: 100%; box-sizing: border-box; }
+
+h1, h2, h3 {
+  letter-spacing: -0.02em;
+}
+
+.mono {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+#totalPortfolioValue {
+  background: linear-gradient(180deg, #ffffff 15%, #cbd5e1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  letter-spacing: -0.035em;
+}
+
+header {
+  background: rgba(8, 11, 18, 0.88) !important;
+  backdrop-filter: blur(18px) saturate(140%);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12) !important;
+}
+
+.card {
+  background: linear-gradient(180deg, var(--bg-card-top) 0%, var(--bg-card-bot) 100%);
+  border: 1px solid var(--border-card);
+  border-top-color: var(--border-card-top);
+  border-radius: 18px;
+  box-shadow:
+    0 10px 30px -16px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+}
+
+button.card:hover,
+.z-tx-row.card:hover {
+  border-color: rgba(96, 165, 250, 0.35);
+  box-shadow: 0 12px 32px -14px rgba(37, 99, 235, 0.25);
+}
+
+.glass-nav {
+  background: rgba(8, 11, 18, 0.9);
+  backdrop-filter: blur(18px) saturate(150%);
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.modal-backdrop {
+  background: rgba(4, 7, 13, 0.82);
+  backdrop-filter: blur(10px);
+}
+
+input, select, textarea {
+  background: var(--bg-inset);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  color: var(--text-primary);
+  outline: none;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: #60a5fa;
+  background: #0d1424;
+  box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
 input[type="date"] {
   -webkit-appearance: none;
   appearance: none;
@@ -18,50 +113,36 @@ input[type="date"] {
   text-align: left;
 }
 input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+
+/* Rafine birincil mavi aksiyon gradyanı */
+.bg-blue-600 {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%) !important;
+  box-shadow: 0 4px 14px -4px rgba(37, 99, 235, 0.5);
+}
+.bg-emerald-600 {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  box-shadow: 0 4px 14px -4px rgba(16, 185, 129, 0.45);
+}
+
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-.glass-nav { padding-bottom: env(safe-area-inset-bottom, 0px); }
-.mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
-.card {
-  background: linear-gradient(180deg, rgba(22, 29, 43, 0.92) 0%, rgba(17, 22, 33, 0.96) 100%);
-  border: 1px solid #1e283b;
-  border-radius: 16px;
-  box-shadow: 0 6px 24px -12px rgba(0, 0, 0, 0.55);
-}
-.glass-nav {
-  background: rgba(11, 14, 20, 0.92);
-  backdrop-filter: blur(14px);
-  border-top: 1px solid #1e283b;
-}
-.modal-backdrop {
-  background: rgba(5, 8, 13, 0.84);
-  backdrop-filter: blur(8px);
-}
-input, select, textarea {
-  background: #0d121b;
-  border: 1px solid #253147;
-  color: #e6edf3;
-  outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-input:focus, select:focus, textarea:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.16);
-}
+
 ::-webkit-scrollbar { width: 4px; height: 4px; }
-::-webkit-scrollbar-thumb { background: #263042; border-radius: 4px; }
-.change-up { color: #22c55e; }
-.change-down { color: #f43f5e; }
+::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 4px; }
+
+.change-up { color: #34d399; }
+.change-down { color: #fb7185; }
 .chart-wrap { position: relative; height: 220px; width: 100%; }
+
 .tag-chip {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 9999px;
   font-size: 10px;
   font-weight: 600;
-  background: rgba(59, 130, 246, 0.12);
+  background: rgba(59, 130, 246, 0.14);
   color: #93c5fd;
-  border: 1px solid rgba(59, 130, 246, 0.25);
+  border: 1px solid rgba(96, 165, 250, 0.28);
 }
