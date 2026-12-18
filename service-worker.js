@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yatirim-defteri-v12';
+const CACHE_NAME = 'yatirim-defteri-v13';
 const ASSETS = [
   './',
   './index.html',

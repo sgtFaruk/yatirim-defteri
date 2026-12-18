@@ -112,10 +112,17 @@
         </div>
 
         <!-- YEDEK AKÇE (DRY POWDER) DÜZENLEYİCİ -->
-        <div id="dryPowderEditor" class="hidden mt-3 pt-3 border-t border-[#1e2636] space-y-2 text-xs">
+        <div id="dryPowderEditor" class="hidden mt-3 pt-3 border-t border-[#1e2636] space-y-2.5 text-xs">
           <div class="flex items-center justify-between">
-            <span class="font-semibold text-blue-400">Alım Fırsatı Nakit Bakiyesi</span>
-            <span class="text-[10px] text-slate-400">Alımlarda otomatik düşülebilir</span>
+            <span class="font-semibold text-blue-400">Alım Fırsatı Nakit &amp; Yedek Akçe</span>
+            <span class="text-[10px] text-slate-400">Nakit + #yedek-akce etiketli varlıklar</span>
+          </div>
+          <div id="dryPowderTaggedWrap" class="hidden bg-[#0d1117] p-2.5 rounded-xl border border-emerald-500/25 space-y-1.5">
+            <div class="flex items-center justify-between text-[10px]">
+              <span class="font-semibold text-emerald-400">#yedek-akce Etiketli Enstrümanlar (Canlı)</span>
+              <span id="dryPowderTaggedSubtotal" class="mono font-bold text-emerald-300">₺0,00</span>
+            </div>
+            <div id="dryPowderTaggedList" class="space-y-1 text-[11px]"></div>
           </div>
           <div class="grid grid-cols-3 gap-2">
             <div>
@@ -471,6 +478,7 @@
           <label class="text-[11px] text-slate-400 block mb-1">Etiketler (virgülle ayırın)</label>
           <input type="text" id="tradeTagsInput" placeholder="Örn: uzun-vade, dca, temettu" class="w-full px-3 py-2 rounded-xl text-xs" />
           <div id="quickTagChips" class="flex flex-wrap gap-1.5 mt-1.5">
+            <button type="button" data-tag="yedek-akce" class="quick-tag-btn tag-chip !bg-emerald-500/15 !text-emerald-300 !border-emerald-500/35 hover:!bg-emerald-500/25">#yedek-akce</button>
             <button type="button" data-tag="uzun-vade" class="quick-tag-btn tag-chip hover:bg-blue-500/25">#uzun-vade</button>
             <button type="button" data-tag="dca" class="quick-tag-btn tag-chip hover:bg-blue-500/25">#dca</button>
             <button type="button" data-tag="temettu" class="quick-tag-btn tag-chip hover:bg-blue-500/25">#temettu</button>

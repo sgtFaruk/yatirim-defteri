@@ -11,7 +11,9 @@ const LOCAL_CATALOG = [
   { s: 'VTI', n: 'Vanguard Total Stock Market ETF', c: 'US', k: 'toplam borsa etf' },
   { s: 'VXUS', n: 'Vanguard Total International Stock', c: 'US', k: 'uluslararasi etf' },
   { s: 'SMH', n: 'VanEck Semiconductor ETF', c: 'US', k: 'yari iletken cip etf' },
-  { s: 'SGOV', n: 'iShares 0-3 Month Treasury Bond', c: 'US', k: 'kisa vadeli tahvil dolar faiz' },
+  { s: 'SGOV', n: 'iShares 0-3 Month Treasury Bond', c: 'US', k: 'kisa vadeli tahvil dolar faiz yedek akce' },
+  { s: 'BIL', n: 'SPDR Bloomberg 1-3 Month T-Bill ETF', c: 'US', k: 'kisa vadeli tahvil dolar faiz yedek akce' },
+  { s: 'SHV', n: 'iShares Short Treasury Bond ETF', c: 'US', k: 'kisa vadeli tahvil dolar faiz yedek akce' },
   { s: 'NVDA', n: 'NVIDIA Corporation', c: 'US', k: 'yapay zeka ekran karti cip' },
   { s: 'AAPL', n: 'Apple Inc.', c: 'US', k: 'iphone teknoloji' },
   { s: 'MSFT', n: 'Microsoft Corporation', c: 'US', k: 'yazilim bulut yapay zeka' },
@@ -46,6 +48,11 @@ const LOCAL_CATALOG = [
   { s: 'IPJ', n: 'İş Portföy Elektrikli Araçlar Karma Fon (TEFAS)', c: 'BIST', k: 'tefas fon elektrikli arac' },
   { s: 'AFA', n: 'Ak Portföy Amerika Yabancı Hisse Fonu (TEFAS)', c: 'BIST', k: 'tefas fon amerika abd' },
   { s: 'GGK', n: 'Garanti Portföy Altın Fonu (TEFAS)', c: 'BIST', k: 'tefas fon altin' },
+  { s: 'PPN', n: 'Nurol Portföy Para Piyasası Fonu (TEFAS)', c: 'BIST', k: 'tefas ppf para piyasasi fonu yedek akce nakit' },
+  { s: 'TI1', n: 'İş Portföy Para Piyasası Fonu (TEFAS)', c: 'BIST', k: 'tefas ppf para piyasasi fonu yedek akce nakit' },
+  { s: 'ALE', n: 'Ak Portföy Para Piyasası Fonu (TEFAS)', c: 'BIST', k: 'tefas ppf para piyasasi fonu yedek akce nakit' },
+  { s: 'ZBJ', n: 'Ziraat Portföy Para Piyasası Fonu (TEFAS)', c: 'BIST', k: 'tefas ppf para piyasasi fonu yedek akce nakit' },
+  { s: 'HVT', n: 'HSBC Portföy Para Piyasası Fonu (TEFAS)', c: 'BIST', k: 'tefas ppf para piyasasi fonu yedek akce nakit' },
   { s: 'BTC', n: 'Bitcoin', c: 'CRYPTO', k: 'kripto coin btc' },
   { s: 'ETH', n: 'Ethereum', c: 'CRYPTO', k: 'kripto coin eth' },
   { s: 'SOL', n: 'Solana', c: 'CRYPTO', k: 'kripto coin sol' },
@@ -959,27 +966,32 @@ function computePortfolioAnalytics() {
         costTRYHistorical: 0,
         dividendsUSD: 0,
         realizedUSD: 0,
+        dryPowderQty: 0,
         platforms: {}
       };
     }
     const h = map[tx.symbol];
     const txFx = tx.fxAtTrade || state.usdTry;
     const plat = tx.platform || '';
+    const isDryTagged = (tx.tags || []).some(tg => tg === 'yedek-akce' || tg === 'yedekakce' || tg === 'yedek');
     if (tx.type === 'BUY') {
       h.qty += tx.qty;
       h.costUSD += tx.totalUSD;
       h.costTRYHistorical += tx.totalUSD * txFx;
+      if (isDryTagged) h.dryPowderQty += tx.qty;
       if (plat) h.platforms[plat] = (h.platforms[plat] || 0) + tx.qty;
     } else if (tx.type === 'SELL') {
       if (h.qty > 0) {
         const avgUSD = h.costUSD / h.qty;
         const avgTRY = h.costTRYHistorical / h.qty;
         const soldQty = Math.min(h.qty, tx.qty);
+        const dryRatio = h.qty > 0 ? (h.dryPowderQty / h.qty) : 0;
         const costBasisSold = avgUSD * soldQty;
         const pnl = tx.totalUSD - costBasisSold;
         h.realizedUSD += pnl;
         realizedPnlUSD += pnl;
         h.qty -= soldQty;
+        h.dryPowderQty = Math.max(0, isDryTagged ? (h.dryPowderQty - soldQty) : (h.dryPowderQty - soldQty * dryRatio));
         h.costUSD -= costBasisSold;
         h.costTRYHistorical -= avgTRY * soldQty;
         if (plat && h.platforms[plat]) {
@@ -1123,8 +1135,34 @@ function renderAll() {
 
   document.getElementById('totalDividendsText').textContent = formatMoney(totalDividendsUSD);
 
-  const dryUSD = (state.dryPowder.USD || 0) + ((state.dryPowder.TRY || 0) / state.usdTry) + ((state.dryPowder.EUR || 0) * state.pricesUSD.EUR);
+  const cashDryUSD = (state.dryPowder.USD || 0) + ((state.dryPowder.TRY || 0) / state.usdTry) + ((state.dryPowder.EUR || 0) * state.pricesUSD.EUR);
+  const taggedDryHoldings = holdings.filter(h => (h.dryPowderQty || 0) > 0.000001);
+  const taggedDryUSD = taggedDryHoldings.reduce((s, h) => s + Math.min(h.qty, h.dryPowderQty) * h.liveUSD, 0);
+  const dryUSD = cashDryUSD + taggedDryUSD;
   document.getElementById('dryPowderTotalText').textContent = formatMoney(dryUSD);
+
+  // Yedek akçe panelinde #yedek-akce etiketli enstrümanları canlı listele
+  const taggedWrap = document.getElementById('dryPowderTaggedWrap');
+  const taggedList = document.getElementById('dryPowderTaggedList');
+  const taggedSub = document.getElementById('dryPowderTaggedSubtotal');
+  if (taggedWrap && taggedList) {
+    if (taggedDryHoldings.length) {
+      taggedWrap.classList.remove('hidden');
+      if (taggedSub) taggedSub.textContent = formatMoney(taggedDryUSD);
+      taggedList.innerHTML = taggedDryHoldings.map(h => {
+        const q = Math.min(h.qty, h.dryPowderQty);
+        const vUSD = q * h.liveUSD;
+        return `
+          <div class="flex items-center justify-between gap-2 text-slate-300">
+            <span class="truncate"><b class="text-white">${h.symbol}</b> <span class="text-slate-500 mono">${q.toLocaleString('tr-TR', { maximumFractionDigits: 4 })} ad</span></span>
+            <span class="mono font-semibold text-emerald-300 shrink-0">${formatMoney(vUSD)}</span>
+          </div>
+        `;
+      }).join('');
+    } else {
+      taggedWrap.classList.add('hidden');
+    }
+  }
 
   // Tek Varlık Konsantrasyon Risk Uyarısı (>%30)
   const warnBox = document.getElementById('concentrationWarning');
@@ -1816,6 +1854,9 @@ function renderHoldingsList(holdings, totalValUSD) {
     const platBadge = platNames.length
       ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-medium">${platNames.join(' + ')}</span>`
       : '';
+    const dryBadge = (h.dryPowderQty || 0) > 0.000001
+      ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-semibold">YEDEK AKÇE</span>`
+      : '';
 
     return `
       <button type="button" data-detail-sym="${h.symbol}" class="holding-card-btn w-full text-left card p-3 sm:p-3.5 flex items-center justify-between gap-2 hover:border-blue-500/40 transition">
@@ -1826,6 +1867,7 @@ function renderHoldingsList(holdings, totalValUSD) {
               <span class="font-bold text-sm">${h.symbol}</span>
               <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#0d1117] text-slate-400 mono">%${weightPct}</span>
               ${platBadge}
+              ${dryBadge}
               ${alertBadge}
               ${changeHtml}
             </div>
