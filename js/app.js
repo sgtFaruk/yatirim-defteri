@@ -531,20 +531,35 @@ async function fetchYahooQuote(symbol) {
   return null;
 }
 
-async function fetchAssetHistory(symbol, range) {
-  // Yahoo Finance chart: range 1mo, 3mo, 1y, interval 1d
-  const target = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=${range}`;
+async function fetchAssetHistory(symbol, range, category) {
+  // Sembolü Yahoo Finance grafik sembolüne doğru eşle (Kripto: -USD, Maden: vadeli, Döviz: =X)
+  let ySym = symbol;
+  let gramDiv = 1;
+  if (category === 'CRYPTO') {
+    ySym = symbol.includes('-') ? symbol : `${symbol}-USD`;
+  } else if (category === 'METAL' || symbol === 'GAU' || symbol === 'XAU' || symbol === 'XAG' || symbol === 'XPT' || symbol === 'XPD') {
+    if (symbol === 'GAU') { ySym = 'GC=F'; gramDiv = 31.1034768; }
+    else if (symbol === 'XAU') { ySym = 'GC=F'; }
+    else if (symbol === 'XAG') { ySym = 'SI=F'; gramDiv = 31.1034768; }
+    else if (symbol === 'XPT') { ySym = 'PL=F'; }
+    else if (symbol === 'XPD') { ySym = 'PA=F'; }
+  } else if (category === 'FOREX') {
+    if (symbol === 'USD') ySym = 'TRY=X';
+    else ySym = `${symbol}USD=X`;
+  }
+
+  const target = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ySym)}?interval=1d&range=${range}`;
   const data = await fetchWithCorsFallback(target);
   const result = data?.chart?.result?.[0];
   if (!result) return null;
   const meta = result.meta;
   const timestamps = result.timestamp || [];
   const closes = result.indicators?.quote?.[0]?.close || [];
-  const fx = meta.currency === 'TRY' || symbol.endsWith('.IS') ? (state.usdTry || 38.5) : 1;
+  const fx = (meta.currency === 'TRY' || ySym.endsWith('.IS')) && ySym !== 'TRY=X' ? (state.usdTry || 38.5) : 1;
   const points = [];
   for (let i = 0; i < timestamps.length; i++) {
     if (closes[i] != null) {
-      let px = closes[i] / fx;
+      let px = (closes[i] / fx) / gramDiv;
       points.push({ t: timestamps[i] * 1000, y: px });
     }
   }
@@ -1186,6 +1201,7 @@ function renderAll() {
   populateZTags();
   populateZPlatforms();
   renderZReport();
+  renderMonthlySummary();
   renderYearlySummary();
   updateTargetSumPreview();
 }
@@ -1415,7 +1431,7 @@ function renderMonthlySummary() {
 
 document.getElementById('btnToggleMonthly').addEventListener('click', () => {
   ui.monthlyPanelOpen = !ui.monthlyPanelOpen;
-  renderAll();
+  renderMonthlySummary();
 });
 
 const BENCH_MAP = {
@@ -1917,13 +1933,14 @@ function renderDividendCalendar() {
 }
 
 /* ================= VARLIK DETAY MODALI & VARLIK GRAFİĞI ================= */
-async function loadAssetChart(symbol, range) {
+async function loadAssetChart(symbol, range, category) {
   const canvas = document.getElementById('assetPriceChart');
   const info = document.getElementById('assetChartInfo');
   if (!canvas) return;
   info.textContent = 'Veri çekiliyor...';
   try {
-    const data = await fetchAssetHistory(symbol, range);
+    const cat = category || ui.activeDetailCategory;
+    const data = await fetchAssetHistory(symbol, range, cat);
     if (!data || !data.points.length) {
       info.textContent = 'Grafik verisi bulunamadı.';
       return;
@@ -1970,6 +1987,7 @@ function openAssetDetailModal(symbol) {
   const { allAssetsMap } = computePortfolioAnalytics();
   const item = allAssetsMap[symbol];
   if (!item) return;
+  ui.activeDetailCategory = item.category;
 
   const logoWrap = document.getElementById('detailModalLogo');
   logoWrap.innerHTML = buildAssetLogoHTML(symbol, item.category, 'w-9 h-9');
@@ -2012,7 +2030,7 @@ function openAssetDetailModal(symbol) {
       ? 'asset-tf-btn px-1.5 py-0.5 rounded text-[10px] bg-blue-600 text-white'
       : 'asset-tf-btn px-1.5 py-0.5 rounded text-[10px] bg-[#0d1117] border border-[#263042] text-slate-400';
   });
-  loadAssetChart(symbol, ui.activeDetailTf);
+  loadAssetChart(symbol, ui.activeDetailTf, item.category);
 
   const al = state.alerts[symbol] || {};
   document.getElementById('alertBuyInput').value = al.buy || '';
@@ -2042,7 +2060,7 @@ document.querySelectorAll('.asset-tf-btn').forEach(btn => {
         ? 'asset-tf-btn px-1.5 py-0.5 rounded text-[10px] bg-blue-600 text-white'
         : 'asset-tf-btn px-1.5 py-0.5 rounded text-[10px] bg-[#0d1117] border border-[#263042] text-slate-400';
     });
-    if (ui.activeDetailSymbol) loadAssetChart(ui.activeDetailSymbol, ui.activeDetailTf);
+    if (ui.activeDetailSymbol) loadAssetChart(ui.activeDetailSymbol, ui.activeDetailTf, ui.activeDetailCategory);
   });
 });
 
@@ -2184,7 +2202,7 @@ function renderZReport() {
               <span class="text-[11px] text-slate-400 mono">${t.date}</span>
             </div>
             <div class="text-[11px] text-slate-400 mono mt-0.5 truncate">
-              ${t.type !== 'DIVIDEND' ? `${t.qty} adet × $${t.unitUSD.toFixed(2)} • ` : ''}Kur: ₺${(t.fxAtTrade || state.usdTry).toFixed(2)} (${currSym})
+              ${t.type !== 'DIVIDEND' ? `${t.qty} ad × $${t.unitUSD.toFixed(2)} • ` : ''}₺${(t.fxAtTrade || state.usdTry).toFixed(2)} (${currSym})
             </div>
             ${t.note ? `<div class="text-[11px] text-slate-300 mt-0.5 truncate">${t.note}</div>` : ''}
             ${(t.tags && t.tags.length) ? `<div class="flex flex-wrap gap-1 mt-1">${t.tags.map(tg => `<span class="tag-chip">#${tg}</span>`).join('')}</div>` : ''}

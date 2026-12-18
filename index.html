@@ -204,10 +204,10 @@
           </select>
         </div>
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-3 text-[10px] text-slate-400">
-            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span>Portföy</span>
-            <span class="flex items-center gap-1"><span class="w-2 h-0.5 bg-slate-500 inline-block"></span>Maliyet</span>
-            <span id="benchLegendItem" class="hidden items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><span id="benchLegendName">S&amp;P 500</span></span>
+          <div class="flex items-center gap-3 text-[10px] text-slate-400 flex-wrap">
+            <span class="flex items-center gap-1 whitespace-nowrap"><span class="w-2 h-2 rounded-full bg-blue-500 shrink-0"></span>Portföy</span>
+            <span class="flex items-center gap-1 whitespace-nowrap"><span class="w-2 h-0.5 bg-slate-500 inline-block shrink-0"></span>Maliyet</span>
+            <span id="benchLegendItem" class="hidden items-center gap-1 whitespace-nowrap"><span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span><span id="benchLegendName">S&amp;P 500</span></span>
           </div>
           <div class="flex gap-1">
             <button type="button" data-growth-tf="1mo" class="growth-tf-btn px-1.5 py-0.5 rounded text-[10px] bg-[#0d1117] border border-[#263042] text-slate-400">1A</button>
@@ -778,10 +778,10 @@
 
       <!-- MANUEL FİYAT GÜNCELLEME (TEFAS FON / ÖZEL VARLIKLAR İÇİN) -->
       <div class="bg-[#0d1117] px-2.5 py-2 rounded-xl border border-[#1e2636] flex items-center justify-between gap-2 text-xs">
-        <span class="text-[10px] text-slate-400 whitespace-nowrap">Manuel Fiyat (<span id="manualPriceCurrLabel">₺</span>)</span>
-        <div class="flex items-center gap-1.5">
-          <input type="text" id="detailManualPriceInput" inputmode="decimal" placeholder="Güncel fiyat" class="w-24 px-2 py-1 rounded-lg mono text-xs" />
-          <button type="button" id="btnSaveManualPrice" class="px-2.5 py-1 rounded-lg bg-blue-600/20 border border-blue-500/40 text-blue-300 hover:bg-blue-600/30 text-[11px] font-semibold">Güncelle</button>
+        <span class="text-[10px] text-slate-400 whitespace-nowrap shrink-0">Manuel Fiyat (<span id="manualPriceCurrLabel">₺</span>)</span>
+        <div class="flex items-center gap-1.5 min-w-0">
+          <input type="text" id="detailManualPriceInput" inputmode="decimal" placeholder="Fiyat gir" class="w-28 px-2.5 py-1 rounded-lg mono text-xs" />
+          <button type="button" id="btnSaveManualPrice" class="px-2.5 py-1 rounded-lg bg-blue-600/20 border border-blue-500/40 text-blue-300 hover:bg-blue-600/30 text-[11px] font-semibold shrink-0">Güncelle</button>
         </div>
       </div>
 
