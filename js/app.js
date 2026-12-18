@@ -76,10 +76,6 @@ let state = {
   eurTry: 41.50,
   dryPowder: { USD: 0, TRY: 0, EUR: 0 },
   pricesUSD: {
-    VOO: 545.20, QQQM: 212.40, SCHD: 84.50, NVDA: 138.50, AAPL: 228.10,
-    'THYAO.IS': 8.20, 'ASELS.IS': 2.15,
-    BTC: 96500.00, ETH: 3420.00, SOL: 210.00,
-    GAU: 92.50, XAU: 2880.00, XAG: 1.05, XPT: 980.00, XPD: 960.00,
     USD: 1.00, EUR: 1.08, GBP: 1.27, CHF: 1.13
   },
   priceChange: {},
@@ -117,16 +113,28 @@ let ui = {
   monthlyPanelOpen: false
 };
 
+// Eski sürümlerden localStorage'da kalmış bayat sabit fiyatları temizle (örn. bölünme öncesi SCHD: 84.50)
+const STALE_DEFAULT_PRICES = {
+  VOO: 545.20, QQQM: 212.40, SCHD: 84.50, NVDA: 138.50, AAPL: 228.10,
+  'THYAO.IS': 8.20, 'ASELS.IS': 2.15,
+  BTC: 96500.00, ETH: 3420.00, SOL: 210.00,
+  GAU: 92.50, XAU: 2880.00, XAG: 1.05, XPT: 980.00, XPD: 960.00
+};
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('portfoy_pro_v6');
     if (raw) {
       const parsed = JSON.parse(raw);
+      const cleanedPrices = { ...state.pricesUSD, ...(parsed.pricesUSD || {}) };
+      Object.entries(STALE_DEFAULT_PRICES).forEach(([sym, staleVal]) => {
+        if (cleanedPrices[sym] === staleVal) delete cleanedPrices[sym];
+      });
       state = {
         ...state,
         ...parsed,
         dryPowder: { USD: 0, TRY: 0, EUR: 0, ...(parsed.dryPowder || {}) },
-        pricesUSD: { ...state.pricesUSD, ...(parsed.pricesUSD || {}) },
+        pricesUSD: cleanedPrices,
         priceChange: parsed.priceChange || {},
         priceSource: parsed.priceSource || {},
         cryptoIds: parsed.cryptoIds || {},
@@ -656,6 +664,7 @@ function saveCurrentAsDcaTemplate() {
 
 function selectAsset(symbol, name, category) {
   ui.selectedAsset = { symbol, name, category };
+  ui.userEditedPrice = false;
   document.getElementById('tradeAssetTitle').textContent = `${symbol} — ${name}`;
   const catNames = { US: 'ABD Hisse/ETF', BIST: 'BIST / TEFAS Fon', CRYPTO: 'Kripto Para', METAL: 'Kıymetli Maden', FOREX: 'Döviz' };
   document.getElementById('tradeAssetCatLabel').textContent = catNames[category] || category;
@@ -666,16 +675,32 @@ function selectAsset(symbol, name, category) {
 
   document.getElementById('searchResultsList').innerHTML = '';
   document.getElementById('marketSearchInput').value = '';
+  if (!state.pricesUSD[symbol]) {
+    document.getElementById('tradePriceInput').value = '';
+    document.getElementById('tradeTotalInput').value = '';
+  }
 
   if (category === 'BIST' && ui.tradeCurrency !== 'TRY') {
     setTradeCurrency('TRY');
   }
 
   if (category === 'US' || (category === 'BIST' && symbol.endsWith('.IS'))) {
-    // Her seçimde canlı fiyat ve günlük değişimi tazele (Yahoo → Nasdaq → CNBC)
-    fetchStockQuote(symbol).then(p => { if (p) { saveState(); syncTradePriceWithLive(true); } });
+    // Her seçimde canlı fiyat ve günlük değişimi tazele (Yahoo → CNBC)
+    fetchStockQuote(symbol).then(p => {
+      if (p && ui.selectedAsset.symbol === symbol) {
+        saveState();
+        syncTradePriceWithLive(!ui.userEditedPrice);
+        renderAll();
+      }
+    });
   } else if (category === 'CRYPTO') {
-    refreshCryptoPrices([symbol]).then(() => { saveState(); syncTradePriceWithLive(true); });
+    refreshCryptoPrices([symbol]).then(() => {
+      if (ui.selectedAsset.symbol === symbol) {
+        saveState();
+        syncTradePriceWithLive(!ui.userEditedPrice);
+        renderAll();
+      }
+    });
   }
   syncTradePriceWithLive(true);
 }
@@ -929,14 +954,14 @@ function renderAll() {
   checkBackupReminder();
 
   const { holdings, realizedPnlUSD, totalDividendsUSD, ordered } = computePortfolioAnalytics();
-  const unrealizedPnlUSD = holdings.reduce((s, h) => s + (isFinite(h.pnlUSD) ? h.pnlUSD : 0), 0);
 
   let totalValUSD = 0;
   let totalCostUSD = 0;
+  let unrealizedPnlUSD = 0;
   const catTotals = { US: 0, BIST: 0, CRYPTO: 0, METAL: 0, FOREX: 0 };
 
   holdings.forEach(h => {
-    const liveUSD = state.pricesUSD[h.symbol] || (h.qty > 0 ? h.costUSD / h.qty : 0);
+    const liveUSD = (state.pricesUSD[h.symbol] > 0) ? state.pricesUSD[h.symbol] : (h.qty > 0 ? h.costUSD / h.qty : 0);
     h.liveUSD = liveUSD;
     h.valUSD = h.qty * liveUSD;
     h.pnlUSD = h.valUSD - h.costUSD;
@@ -945,6 +970,7 @@ function renderAll() {
     h.nominalTryPct = h.costTRYHistorical > 0 ? ((currentValTRY - h.costTRYHistorical) / h.costTRYHistorical) * 100 : h.realUsdPct;
     totalValUSD += h.valUSD;
     totalCostUSD += h.costUSD;
+    unrealizedPnlUSD += isFinite(h.pnlUSD) ? h.pnlUSD : 0;
     if (catTotals[h.category] !== undefined) catTotals[h.category] += h.valUSD;
   });
 
@@ -1733,14 +1759,14 @@ function openAssetDetailModal(symbol) {
   document.getElementById('detailBreakEven').textContent = formatMoney(breakEvenUSD);
   document.getElementById('detailDividends').textContent = formatMoney(item.dividendsUSD);
 
+  const liveUSD = (state.pricesUSD[symbol] > 0) ? state.pricesUSD[symbol] : breakEvenUSD;
   // Realized / Unrealized per asset
   document.getElementById('detailRealized').textContent = formatMoney(item.realizedUSD);
   document.getElementById('detailRealized').className = `mono ${item.realizedUSD >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-  const assetUnrealized = item.pnlUSD - item.realizedUSD;
+  const assetUnrealized = (item.qty * liveUSD) - item.costUSD;
   document.getElementById('detailUnrealized').textContent = formatMoney(assetUnrealized);
   document.getElementById('detailUnrealized').className = `mono ${assetUnrealized >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
 
-  const liveUSD = state.pricesUSD[symbol] || breakEvenUSD;
   const change = state.priceChange[symbol] ?? 0;
   document.getElementById('detailLivePrice').textContent = formatMoney(liveUSD);
   const srcEl = document.getElementById('detailPriceSource');
@@ -2285,7 +2311,7 @@ function bindEvents() {
   document.getElementById('tradeDateInput').addEventListener('change', onTradeDateChange);
   document.getElementById('tradeFxInput').addEventListener('input', () => syncTradePriceWithLive(true));
   document.getElementById('tradeQtyInput').addEventListener('input', recalcTradeTotals);
-  document.getElementById('tradePriceInput').addEventListener('input', recalcTradeTotals);
+  document.getElementById('tradePriceInput').addEventListener('input', () => { ui.userEditedPrice = true; recalcTradeTotals(); });
   document.getElementById('tradeFeeInput').addEventListener('input', recalcTradeTotals);
   document.getElementById('tradeTotalInput').addEventListener('input', onTotalInputManual);
   document.getElementById('btnSubmitTrade').addEventListener('click', submitTrade);
