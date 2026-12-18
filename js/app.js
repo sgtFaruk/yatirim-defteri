@@ -250,11 +250,14 @@ function formatRawCurrency(val, curr) {
   return (val < 0 ? '-' : '') + sym + abs.toLocaleString('tr-TR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 }
 
+let _toastTimer = null;
 function showToast(msg) {
   const el = document.getElementById('toast');
+  if (!el) return;
   el.textContent = msg;
   el.classList.remove('opacity-0');
-  setTimeout(() => el.classList.add('opacity-0'), 2500);
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2500);
 }
 
 /* ================= ORİJİNAL LOGO OLUŞTURUCU ================= */
@@ -374,20 +377,30 @@ function attachLogoListeners(root = document) {
 // yoksa (ör. GitHub Pages) halka açık proxy'lere düşer.
 let localProxyAvailable = location.protocol.startsWith('http');
 async function fetchWithCorsFallback(targetUrl) {
-  const proxies = [];
-  if (localProxyAvailable) proxies.push({ local: true, make: u => `/api/proxy?url=${encodeURIComponent(u)}` });
-  proxies.push(
-    { make: u => `https://corsproxy.io/?${encodeURIComponent(u)}` },
-    { make: u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}` }
-  );
-  for (const p of proxies) {
+  if (localProxyAvailable) {
     try {
       const ctrl = new AbortController();
-      const tid = setTimeout(() => ctrl.abort(), p.local ? 10000 : 5000);
-      const res = await fetch(p.make(targetUrl), { signal: ctrl.signal });
+      const tid = setTimeout(() => ctrl.abort(), 10000);
+      const res = await fetch(`/api/proxy?url=${encodeURIComponent(targetUrl)}`, { signal: ctrl.signal });
       clearTimeout(tid);
       if (res.ok) return await res.json();
-      if (p.local && res.status === 404) localProxyAvailable = false; // statik hosting: yerel proxy yok
+      if (res.status === 404) localProxyAvailable = false; // statik hosting: yerel proxy yok
+      else return null; // yerel proxy var ama hedef 502/403 döndü: ölü CORS proxy'lerine düşme
+    } catch (e) {
+      return null;
+    }
+  }
+  const proxies = [
+    u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+    u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`
+  ];
+  for (const make of proxies) {
+    try {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 5000);
+      const res = await fetch(make(targetUrl), { signal: ctrl.signal });
+      clearTimeout(tid);
+      if (res.ok) return await res.json();
     } catch (e) {}
   }
   return null;
@@ -1220,18 +1233,18 @@ function renderTopMovers(holdings) {
   const buildCard = (title, h, accentCls, titleCls) => {
     const pos = h.realUsdPct >= 0;
     return `
-      <button type="button" data-detail-sym="${h.symbol}" class="top-mover-btn text-left card p-3 border ${accentCls} hover:border-blue-500/50 transition">
-        <div class="text-[10px] font-semibold uppercase tracking-wider ${titleCls} mb-1.5">${title}</div>
-        <div class="flex items-center gap-2">
+      <button type="button" data-detail-sym="${h.symbol}" class="top-mover-btn text-left card p-2.5 sm:p-3 border ${accentCls} hover:border-blue-500/50 transition min-w-0 overflow-hidden">
+        <div class="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider ${titleCls} mb-1.5 truncate">${title}</div>
+        <div class="flex items-center gap-2 min-w-0">
           ${buildAssetLogoHTML(h.symbol, h.category, 'w-7 h-7')}
           <div class="min-w-0 flex-1">
-            <div class="text-xs font-bold truncate">${h.symbol.replace('.IS', '')}</div>
-            <div class="text-[11px] mono font-semibold ${pos ? 'text-emerald-400' : 'text-rose-400'}">
-              ${pos ? '+' : ''}%${h.realUsdPct.toFixed(1)}
+            <div class="flex items-baseline justify-between gap-1">
+              <span class="text-xs font-bold truncate">${h.symbol.replace('.IS', '')}</span>
+              <span class="text-[11px] mono font-semibold shrink-0 ${pos ? 'text-emerald-400' : 'text-rose-400'}">${pos ? '+' : ''}%${h.realUsdPct.toFixed(1)}</span>
             </div>
-          </div>
-          <div class="text-right mono text-[10px] ${pos ? 'text-emerald-300' : 'text-rose-300'}">
-            ${pos ? '+' : ''}${formatMoney(h.pnlUSD)}
+            <div class="mono text-[10px] truncate ${pos ? 'text-emerald-300/90' : 'text-rose-300/90'}">
+              ${pos ? '+' : ''}${formatMoney(h.pnlUSD)}
+            </div>
           </div>
         </div>
       </button>
@@ -1793,23 +1806,23 @@ function renderHoldingsList(holdings, totalValUSD) {
       : '';
 
     return `
-      <button type="button" data-detail-sym="${h.symbol}" class="holding-card-btn w-full text-left card p-3.5 flex items-center justify-between hover:border-blue-500/40 transition">
-        <div class="flex items-center gap-3">
-          ${buildAssetLogoHTML(h.symbol, h.category, 'w-10 h-10')}
-          <div>
-            <div class="flex items-center gap-1.5 flex-wrap">
+      <button type="button" data-detail-sym="${h.symbol}" class="holding-card-btn w-full text-left card p-3 sm:p-3.5 flex items-center justify-between gap-2 hover:border-blue-500/40 transition">
+        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+          ${buildAssetLogoHTML(h.symbol, h.category, 'w-9 h-9 sm:w-10 sm:h-10')}
+          <div class="min-w-0">
+            <div class="flex items-center gap-1 flex-wrap">
               <span class="font-bold text-sm">${h.symbol}</span>
               <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#0d1117] text-slate-400 mono">%${weightPct}</span>
               ${platBadge}
               ${alertBadge}
               ${changeHtml}
             </div>
-            <div class="text-[11px] text-slate-400 mt-0.5 mono">
+            <div class="text-[11px] text-slate-400 mt-0.5 mono truncate">
               ${h.qty.toLocaleString('tr-TR', { maximumFractionDigits: 4 })} ad • Ort: ${formatMoney(avgUSD)}
             </div>
           </div>
         </div>
-        <div class="text-right">
+        <div class="text-right shrink-0">
           <div class="font-bold text-sm mono">${formatMoney(h.valUSD)}</div>
           <div class="text-[11px] mono font-semibold ${pos ? 'text-emerald-400' : 'text-rose-400'}">
             ${pos ? '+' : ''}${formatMoney(h.pnlUSD)} (${pos ? '+' : ''}%${h.realUsdPct.toFixed(1)} $)
@@ -2106,24 +2119,24 @@ function renderZReport() {
     const labels = { BUY: 'ALIŞ', SELL: 'SATIŞ', DIVIDEND: 'TEMETTÜ' };
     const currSym = t.tradeCurrency === 'TRY' ? '₺' : t.tradeCurrency === 'EUR' ? '€' : '$';
     return `
-      <div data-edit-id="${t.id}" class="z-tx-row card p-3.5 flex items-center justify-between cursor-pointer hover:border-blue-500/40 transition">
-        <div class="flex items-center gap-2.5">
+      <div data-edit-id="${t.id}" class="z-tx-row card p-3 sm:p-3.5 flex items-center justify-between gap-2 cursor-pointer hover:border-blue-500/40 transition">
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
           ${buildAssetLogoHTML(t.symbol, t.category, 'w-9 h-9')}
-          <div>
-            <div class="flex items-center gap-1.5">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1 flex-wrap">
               <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${badges[t.type]}">${labels[t.type]}</span>
               <span class="font-bold text-xs">${t.symbol}</span>
-              ${t.platform ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-medium">${t.platform}</span>` : ''}
+              ${t.platform ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-medium truncate max-w-[120px]">${t.platform}</span>` : ''}
               <span class="text-[11px] text-slate-400 mono">${t.date}</span>
             </div>
-            <div class="text-[11px] text-slate-400 mono mt-0.5">
+            <div class="text-[11px] text-slate-400 mono mt-0.5 truncate">
               ${t.type !== 'DIVIDEND' ? `${t.qty} adet × $${t.unitUSD.toFixed(2)} • ` : ''}Kur: ₺${(t.fxAtTrade || state.usdTry).toFixed(2)} (${currSym})
             </div>
-            ${t.note ? `<div class="text-[11px] text-slate-300 mt-0.5">${t.note}</div>` : ''}
+            ${t.note ? `<div class="text-[11px] text-slate-300 mt-0.5 truncate">${t.note}</div>` : ''}
             ${(t.tags && t.tags.length) ? `<div class="flex flex-wrap gap-1 mt-1">${t.tags.map(tg => `<span class="tag-chip">#${tg}</span>`).join('')}</div>` : ''}
           </div>
         </div>
-        <div class="text-right">
+        <div class="text-right shrink-0">
           <div class="text-xs font-bold mono">${formatMoney(t.totalUSD)}</div>
           <span class="text-[10px] text-blue-400">Düzenle</span>
         </div>

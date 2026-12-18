@@ -5,7 +5,12 @@ body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
+  overflow-x: hidden;
 }
+input, select, textarea { min-width: 0; max-width: 100%; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.glass-nav { padding-bottom: env(safe-area-inset-bottom, 0px); }
 .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
 .card {
   background: linear-gradient(180deg, rgba(22, 29, 43, 0.92) 0%, rgba(17, 22, 33, 0.96) 100%);
