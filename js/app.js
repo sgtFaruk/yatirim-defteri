@@ -1026,7 +1026,7 @@ function getMonthlySummary() {
 }
 
 function renderAll() {
-  document.getElementById('liveRateBadge').textContent = `USD/TRY: ₺${state.usdTry.toFixed(2)}   EUR/TRY: ₺${state.eurTry.toFixed(2)}`;
+  document.getElementById('liveRateBadge').textContent = `USD ₺${state.usdTry.toFixed(2)} • EUR ₺${state.eurTry.toFixed(2)}`;
   checkBackupReminder();
 
   const { holdings, realizedPnlUSD, totalDividendsUSD, ordered } = computePortfolioAnalytics();
