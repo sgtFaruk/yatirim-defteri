@@ -295,6 +295,15 @@
         </div>
       </div>
 
+      <!-- ARACI KURUM / BORSA / BANKA DAĞILIMI & FİLTRESİ -->
+      <div id="platformSummaryCard" class="hidden card p-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Kurum / Borsa / Banka Dağılımı</h2>
+          <button type="button" id="btnResetPlatformFilter" class="hidden text-[11px] text-blue-400 hover:underline">Filtreyi Temizle</button>
+        </div>
+        <div id="platformBarsList" class="space-y-2 text-xs"></div>
+      </div>
+
       <!-- EN ÇOK KAZANDIRAN / EN DÜŞÜK PERFORMANS -->
       <div id="topMoversRow" class="hidden grid grid-cols-2 gap-2.5"></div>
 
@@ -391,6 +400,12 @@
           <button type="button" id="btnTypeDIVIDEND" data-type="DIVIDEND" class="trade-type-btn py-1.5 rounded-lg text-slate-400 hover:text-white transition">TEMETTÜ</button>
         </div>
 
+        <!-- ARACI KURUM / BORSA / BANKA SEÇİMİ -->
+        <div>
+          <label class="text-[11px] text-slate-400 block mb-1">Aracı Kurum / Borsa / Banka</label>
+          <select id="tradePlatformInput" class="w-full px-3 py-2 rounded-xl text-xs font-medium"></select>
+        </div>
+
         <!-- İŞLEM PARA BİRİMİ -->
         <div class="flex items-center justify-between bg-[#0d1117] px-3 py-2 rounded-xl border border-[#263042]">
           <span class="text-xs text-slate-400">İşlem Para Birimi</span>
@@ -483,6 +498,9 @@
             </select>
             <select id="zTagFilter" class="px-2 py-1.5 rounded-lg text-xs">
               <option value="ALL">Tüm Etiketler</option>
+            </select>
+            <select id="zPlatformFilter" class="px-2 py-1.5 rounded-lg text-xs">
+              <option value="ALL">Tüm Kurumlar</option>
             </select>
             <button type="button" id="btnExportCSV" class="px-2.5 py-1.5 rounded-lg bg-[#0d1117] border border-[#263042] text-xs hover:border-blue-500">CSV</button>
             <button type="button" id="btnExportPDF" class="px-2.5 py-1.5 rounded-lg bg-red-600/20 border border-red-500/40 text-red-400 text-xs hover:bg-red-600/40 hover:text-red-300">PDF</button>
@@ -708,6 +726,10 @@
           <label class="text-slate-400 block mb-1">Net Toplam ($)</label>
           <input type="text" id="editTxTotalUSD" inputmode="decimal" class="w-full px-3 py-2 rounded-xl mono font-bold text-blue-300" />
         </div>
+      </div>
+      <div class="text-xs">
+        <label class="text-slate-400 block mb-1">Aracı Kurum / Borsa / Banka</label>
+        <select id="editTxPlatform" class="w-full px-3 py-2 rounded-xl"></select>
       </div>
       <div class="text-xs">
         <label class="text-slate-400 block mb-1">Not</label>

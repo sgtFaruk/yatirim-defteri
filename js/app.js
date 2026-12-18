@@ -95,8 +95,62 @@ let state = {
   lastBackupDate: null
 };
 
+/* ================= TÜM BORSALAR, KRİPTO BORSALARI & BANKALAR ================= */
+const INSTITUTION_GROUPS = [
+  {
+    group: 'Aracı Kurumlar & Borsa Uygulamaları (TR / ABD)',
+    items: [
+      'Midas', 'İş Yatırım (TradeMaster)', 'Garanti BBVA Yatırım (e-Trader)', 'Yapı Kredi Yatırım (TradeBOX)',
+      'Ak Yatırım (TradeAll)', 'Ziraat Yatırım', 'Vakıf Yatırım', 'Halk Yatırım', 'QNB Invest',
+      'Deniz Yatırım', 'Gedik Yatırım', 'İnfo Yatırım', 'Osmanlı Yatırım', 'Oyak Yatırım',
+      'Tacirler Yatırım', 'Ünlü & Co', 'PhillipCapital', 'Marbaş Menkul', 'Ahlatcı Yatırım',
+      'Global Menkul', 'Alnus Yatırım', 'Tera Yatırım', 'İntegral Yatırım', 'Colendi Menkul',
+      'Interactive Brokers (IBKR)', 'Trading 212', 'eToro', 'Charles Schwab', 'Fidelity', 'Robinhood'
+    ]
+  },
+  {
+    group: 'Kripto Borsaları (Global & Türkiye)',
+    items: [
+      'Binance', 'Binance TR', 'OKX', 'OKX TR', 'Bybit', 'Bybit TR', 'KuCoin', 'Gate.io',
+      'MEXC', 'Bitget', 'Coinbase', 'Kraken', 'HTX (Huobi)', 'Crypto.com', 'Upbit', 'BingX',
+      'BtcTurk', 'Paribu', 'Bitexen', 'Icrypex', 'CoinTR', 'Bitlo', 'WhiteBIT TR'
+    ]
+  },
+  {
+    group: 'Soğuk Cüzdan & Web3',
+    items: [
+      'Ledger', 'Trezor', 'MetaMask', 'Trust Wallet', 'Phantom', 'Rabby Wallet', 'Exodus', 'SafePal', 'OKX Wallet'
+    ]
+  },
+  {
+    group: 'Türkiye Bankaları',
+    items: [
+      'Ziraat Bankası', 'İş Bankası', 'Garanti BBVA', 'Yapı Kredi', 'Akbank', 'VakıfBank',
+      'Halkbank', 'QNB (Enpara)', 'DenizBank', 'TEB', 'Kuveyt Türk', 'Albaraka Türk',
+      'Türkiye Finans', 'Ziraat Katılım', 'Vakıf Katılım', 'Emlak Katılım', 'Dünya Katılım',
+      'ING', 'Fibabanka', 'Odeabank', 'Şekerbank', 'Anadolubank', 'Alternatif Bank',
+      'Burgan Bank (ON)', 'HSBC', 'ICBC Turkey', 'Papara'
+    ]
+  },
+  {
+    group: 'Fiziki & Diğer',
+    items: ['Fiziki (Altın / Döviz / Kasa)', 'Diğer']
+  }
+];
+
+function populatePlatformSelects() {
+  const html = '<option value="">Belirtilmedi</option>' + INSTITUTION_GROUPS.map(g =>
+    `<optgroup label="${g.group}">${g.items.map(it => `<option value="${it}">${it}</option>`).join('')}</optgroup>`
+  ).join('');
+  ['tradePlatformInput', 'editTxPlatform'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  });
+}
+
 let ui = {
   categoryFilter: 'ALL',
+  platformFilter: 'ALL',
   sortBy: 'VALUE',
   allocMode: 'CAT',
   growthTf: 'ALL',
@@ -792,6 +846,7 @@ function submitTrade() {
   const totalInput = parseLocaleNum(document.getElementById('tradeTotalInput').value);
   const note = document.getElementById('tradeNoteInput').value.trim();
   const tags = parseTags(document.getElementById('tradeTagsInput')?.value);
+  const platform = (document.getElementById('tradePlatformInput')?.value || '').trim();
   const syncCash = document.getElementById('syncDryPowderCheck').checked;
 
   if (ui.tradeType !== 'DIVIDEND' && (qty <= 0 || unitInput <= 0)) {
@@ -845,6 +900,7 @@ function submitTrade() {
     totalUSD,
     fxAtTrade: fx,
     tradeCurrency: ui.tradeCurrency,
+    platform,
     note,
     tags
   });
@@ -877,15 +933,18 @@ function computePortfolioAnalytics() {
         costUSD: 0,
         costTRYHistorical: 0,
         dividendsUSD: 0,
-        realizedUSD: 0
+        realizedUSD: 0,
+        platforms: {}
       };
     }
     const h = map[tx.symbol];
     const txFx = tx.fxAtTrade || state.usdTry;
+    const plat = tx.platform || '';
     if (tx.type === 'BUY') {
       h.qty += tx.qty;
       h.costUSD += tx.totalUSD;
       h.costTRYHistorical += tx.totalUSD * txFx;
+      if (plat) h.platforms[plat] = (h.platforms[plat] || 0) + tx.qty;
     } else if (tx.type === 'SELL') {
       if (h.qty > 0) {
         const avgUSD = h.costUSD / h.qty;
@@ -898,6 +957,10 @@ function computePortfolioAnalytics() {
         h.qty -= soldQty;
         h.costUSD -= costBasisSold;
         h.costTRYHistorical -= avgTRY * soldQty;
+        if (plat && h.platforms[plat]) {
+          h.platforms[plat] = Math.max(0, h.platforms[plat] - soldQty);
+          if (h.platforms[plat] <= 0.000001) delete h.platforms[plat];
+        }
       }
     } else if (tx.type === 'DIVIDEND') {
       h.dividendsUSD += tx.totalUSD;
@@ -1052,14 +1115,95 @@ function renderAll() {
   renderGrowthChart(ordered, totalValUSD);
   renderAllocation(catTotals, totalValUSD, holdings);
   calculateRebalance(catTotals, totalValUSD);
+  renderPlatformSummary(holdings, totalValUSD);
   renderTopMovers(holdings);
   renderHoldingsList(holdings, totalValUSD);
   renderDividendCalendar();
   populateZMonths();
   populateZTags();
+  populateZPlatforms();
   renderZReport();
   renderYearlySummary();
   updateTargetSumPreview();
+}
+
+function renderPlatformSummary(holdings, totalValUSD) {
+  const card = document.getElementById('platformSummaryCard');
+  const list = document.getElementById('platformBarsList');
+  const resetBtn = document.getElementById('btnResetPlatformFilter');
+  if (!card || !list) return;
+
+  const platTotals = {};
+  const platAssets = {};
+  let hasNamedPlatform = false;
+
+  holdings.forEach(h => {
+    const entries = Object.entries(h.platforms || {}).filter(([, q]) => q > 0.000001);
+    const assignedQty = entries.reduce((s, [, q]) => s + q, 0);
+    if (entries.length) {
+      hasNamedPlatform = true;
+      entries.forEach(([p, q]) => {
+        const ratio = h.qty > 0 ? Math.min(1, q / h.qty) : 0;
+        platTotals[p] = (platTotals[p] || 0) + h.valUSD * ratio;
+        platAssets[p] = (platAssets[p] || new Set()).add(h.symbol);
+      });
+      const unassigned = Math.max(0, h.qty - assignedQty);
+      if (unassigned > 0.000001 && h.qty > 0) {
+        const p = 'Belirtilmedi';
+        platTotals[p] = (platTotals[p] || 0) + h.valUSD * (unassigned / h.qty);
+        platAssets[p] = (platAssets[p] || new Set()).add(h.symbol);
+      }
+    } else if (h.valUSD > 0) {
+      const p = 'Belirtilmedi';
+      platTotals[p] = (platTotals[p] || 0) + h.valUSD;
+      platAssets[p] = (platAssets[p] || new Set()).add(h.symbol);
+    }
+  });
+
+  if (!holdings.length || !hasNamedPlatform) {
+    card.classList.add('hidden');
+    ui.platformFilter = 'ALL';
+    return;
+  }
+
+  card.classList.remove('hidden');
+  if (resetBtn) resetBtn.classList.toggle('hidden', ui.platformFilter === 'ALL');
+
+  const sorted = Object.entries(platTotals).sort((a, b) => b[1] - a[1]);
+  const colors = ['#3b82f6', '#10b981', '#8b5cf6', '#f59e0b', '#ec4899', '#06b6d4', '#f43f5e'];
+
+  list.innerHTML = sorted.map(([p, valUSD], idx) => {
+    const pct = totalValUSD > 0 ? (valUSD / totalValUSD) * 100 : 0;
+    const count = platAssets[p] ? platAssets[p].size : 0;
+    const active = ui.platformFilter === p;
+    const col = colors[idx % colors.length];
+    return `
+      <button type="button" data-plat="${p}" class="platform-filter-btn w-full text-left p-2 rounded-xl border transition ${active ? 'bg-blue-600/15 border-blue-500/60' : 'bg-[#0d1117] border-[#1e2636] hover:border-blue-500/40'}">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full shrink-0" style="background:${col}"></span>
+            <span class="font-semibold text-slate-200 truncate">${p}</span>
+            <span class="text-[10px] text-slate-500 mono">${count} varlık</span>
+          </div>
+          <div class="mono text-[11px] shrink-0">
+            <span class="text-slate-200 font-semibold">${formatMoney(valUSD)}</span>
+            <span class="text-slate-400 ml-1">%${pct.toFixed(1)}</span>
+          </div>
+        </div>
+        <div class="h-1.5 mt-1.5 rounded-full bg-[#131822] overflow-hidden">
+          <div class="h-full rounded-full" style="width:${Math.min(100, pct)}%; background:${col}"></div>
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  list.querySelectorAll('.platform-filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = btn.dataset.plat;
+      ui.platformFilter = ui.platformFilter === p ? 'ALL' : p;
+      renderAll();
+    });
+  });
 }
 
 function renderTopMovers(holdings) {
@@ -1605,6 +1749,13 @@ function calculateRebalance(catTotals, totalValUSD) {
 function renderHoldingsList(holdings, totalValUSD) {
   const list = document.getElementById('holdingsList');
   let filtered = ui.categoryFilter === 'ALL' ? [...holdings] : holdings.filter(h => h.category === ui.categoryFilter);
+  if (ui.platformFilter && ui.platformFilter !== 'ALL') {
+    filtered = filtered.filter(h => {
+      const plats = Object.keys(h.platforms || {});
+      if (ui.platformFilter === 'Belirtilmedi') return plats.length === 0;
+      return plats.includes(ui.platformFilter);
+    });
+  }
 
   if (ui.sortBy === 'VALUE') filtered.sort((a, b) => b.valUSD - a.valUSD);
   else if (ui.sortBy === 'PNL') filtered.sort((a, b) => b.realUsdPct - a.realUsdPct);
@@ -1636,6 +1787,10 @@ function renderHoldingsList(holdings, totalValUSD) {
     if (change != null) {
       changeHtml = `<span class="text-[10px] mono ${change >= 0 ? 'change-up' : 'change-down'} ml-1">${change >= 0 ? '+' : ''}${change.toFixed(2)}%</span>`;
     }
+    const platNames = Object.keys(h.platforms || {});
+    const platBadge = platNames.length
+      ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-medium">${platNames.join(' + ')}</span>`
+      : '';
 
     return `
       <button type="button" data-detail-sym="${h.symbol}" class="holding-card-btn w-full text-left card p-3.5 flex items-center justify-between hover:border-blue-500/40 transition">
@@ -1645,6 +1800,7 @@ function renderHoldingsList(holdings, totalValUSD) {
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="font-bold text-sm">${h.symbol}</span>
               <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#0d1117] text-slate-400 mono">%${weightPct}</span>
+              ${platBadge}
               ${alertBadge}
               ${changeHtml}
             </div>
@@ -1801,6 +1957,7 @@ function openAssetDetailModal(symbol) {
     <div class="flex items-center justify-between bg-[#0d1117] px-2.5 py-2 rounded-lg border border-[#1e2636]">
       <div>
         <span class="font-bold ${t.type === 'BUY' ? 'text-emerald-400' : t.type === 'SELL' ? 'text-rose-400' : 'text-amber-400'}">${t.type}</span>
+        ${t.platform ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 ml-1">${t.platform}</span>` : ''}
         <span class="text-slate-400 mono ml-1.5">${t.date}</span>
       </div>
       <div class="mono font-semibold">${t.qty > 0 ? `${t.qty} × $${t.unitUSD.toFixed(2)} • ` : ''}${formatMoney(t.totalUSD)}</div>
@@ -1906,11 +2063,22 @@ function populateZTags() {
   if (tags.includes(current)) sel.value = current;
 }
 
+function populateZPlatforms() {
+  const sel = document.getElementById('zPlatformFilter');
+  if (!sel) return;
+  const current = sel.value;
+  const plats = [...new Set(state.transactions.map(t => t.platform).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="ALL">Tüm Kurumlar</option>' + plats.map(p => `<option value="${p}">${p}</option>`).join('');
+  if (plats.includes(current)) sel.value = current;
+}
+
 function renderZReport() {
   const filterMonth = document.getElementById('zMonthFilter').value;
   const filterTag = document.getElementById('zTagFilter')?.value || 'ALL';
+  const filterPlatform = document.getElementById('zPlatformFilter')?.value || 'ALL';
   let txs = filterMonth === 'ALL' ? state.transactions : state.transactions.filter(t => t.date.startsWith(filterMonth));
   if (filterTag !== 'ALL') txs = txs.filter(t => (t.tags || []).includes(filterTag));
+  if (filterPlatform !== 'ALL') txs = txs.filter(t => t.platform === filterPlatform);
 
   let buyUSD = 0, sellUSD = 0, divUSD = 0;
   txs.forEach(t => {
@@ -1945,6 +2113,7 @@ function renderZReport() {
             <div class="flex items-center gap-1.5">
               <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${badges[t.type]}">${labels[t.type]}</span>
               <span class="font-bold text-xs">${t.symbol}</span>
+              ${t.platform ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-medium">${t.platform}</span>` : ''}
               <span class="text-[11px] text-slate-400 mono">${t.date}</span>
             </div>
             <div class="text-[11px] text-slate-400 mono mt-0.5">
@@ -1976,6 +2145,7 @@ function openEditTxModal(id) {
   document.getElementById('editTxFeeUSD').value = (tx.feeUSD || 0).toFixed(2).replace('.', ',');
   document.getElementById('editTxTotalUSD').value = (tx.totalUSD || 0).toFixed(2).replace('.', ',');
   document.getElementById('editTxNote').value = tx.note || '';
+  if (document.getElementById('editTxPlatform')) document.getElementById('editTxPlatform').value = tx.platform || '';
   if (document.getElementById('editTxTags')) document.getElementById('editTxTags').value = (tx.tags || []).join(', ');
   document.getElementById('editQtyPriceGroup').style.display = tx.type === 'DIVIDEND' ? 'none' : 'grid';
   document.getElementById('editTxModal').classList.remove('hidden');
@@ -1993,6 +2163,7 @@ function saveEditedTransaction() {
   tx.feeUSD = parseLocaleNum(document.getElementById('editTxFeeUSD').value);
   tx.totalUSD = parseLocaleNum(document.getElementById('editTxTotalUSD').value);
   tx.note = document.getElementById('editTxNote').value.trim();
+  tx.platform = (document.getElementById('editTxPlatform')?.value || '').trim();
   tx.tags = parseTags(document.getElementById('editTxTags')?.value);
 
   saveState();
@@ -2375,8 +2546,14 @@ function bindEvents() {
     showToast(`${sym} fiyatı güncellendi`);
   });
 
+  document.getElementById('btnResetPlatformFilter')?.addEventListener('click', () => {
+    ui.platformFilter = 'ALL';
+    renderAll();
+  });
+
   document.getElementById('zMonthFilter').addEventListener('change', renderZReport);
   document.getElementById('zTagFilter')?.addEventListener('change', renderZReport);
+  document.getElementById('zPlatformFilter')?.addEventListener('change', renderZReport);
   document.getElementById('zReportList').addEventListener('click', e => {
     const row = e.target.closest('.z-tx-row');
     if (row) openEditTxModal(row.dataset.editId);
@@ -2396,6 +2573,7 @@ function bindEvents() {
 
 window.addEventListener('DOMContentLoaded', () => {
   loadState();
+  populatePlatformSelects();
   bindEvents();
   const today = new Date().toISOString().split('T')[0];
   document.getElementById('tradeDateInput').value = today;
