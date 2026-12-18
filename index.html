@@ -941,6 +941,31 @@
           CSV Satırlarını İçeri Aktar
         </button>
       </div>
+
+      <!-- 7/24 BULUT CANLI VERİ (CLOUDFLARE WORKER) -->
+      <div class="pt-3 border-t border-[#1e2636] space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-blue-400">7/24 Bulut Canlı Veri (Telefon PWA)</span>
+          <span id="workerStatusBadge" class="text-[10px] px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 mono">Yerel Sunucu</span>
+        </div>
+        <p class="text-[11px] text-slate-400">GitHub Pages üzerinden telefonunuzda hisse, altın ve TCMB TÜFE verilerini bilgisayar kapalıyken bile canlı çekmek için ücretsiz Cloudflare Worker adresinizi girin.</p>
+        <div class="flex gap-1.5">
+          <input type="url" id="workerUrlInput" placeholder="https://yatirim-defteri-api.xxx.workers.dev" class="w-full px-2.5 py-1.5 rounded-xl text-xs mono" />
+          <button type="button" id="btnSaveWorkerUrl" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold whitespace-nowrap">Test Et</button>
+        </div>
+        <div id="workerTestMsg" class="text-[11px] text-slate-400"></div>
+        <details class="text-[11px] text-slate-400 bg-[#0d1117] p-2.5 rounded-xl border border-[#1e2636]">
+          <summary class="cursor-pointer font-semibold text-slate-300">2 Dakikada Ücretsiz Kurulum Rehberi</summary>
+          <ol class="list-decimal list-inside space-y-1 mt-2 text-[10px] text-slate-400">
+            <li><a href="https://dash.cloudflare.com" target="_blank" rel="noopener" class="text-blue-400 hover:underline">dash.cloudflare.com</a> → <b>Workers &amp; Pages → Create Worker</b></li>
+            <li>Aşağıdaki butondan <code>worker.js</code> kodunu kopyalayıp Worker editörüne yapıştırın ve <b>Deploy</b> deyin.</li>
+            <li>Oluşan <code>https://...workers.dev</code> adresini yukarıdaki kutuya yapıştırıp <b>Test Et</b>'e basın.</li>
+          </ol>
+          <button type="button" id="btnCopyWorkerCode" class="mt-2 w-full py-1.5 rounded-lg bg-[#131822] border border-[#263042] hover:border-blue-500 text-blue-300 text-[11px] font-semibold">
+            📋 worker.js Kodunu Kopyala
+          </button>
+        </details>
+      </div>
     </div>
   </div>
 

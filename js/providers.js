@@ -174,15 +174,47 @@ async function fetchStockQuote(symbol) {
   return null;
 }
 
+/* ---------------- BULUT PROXY (CLOUDFLARE WORKER) YARDIMCILARI ---------------- */
+const WORKER_URL_STORAGE = 'yatirim_defteri_worker_url';
+const DEFAULT_WORKER_URL = 'https://api.yatirimdefteri.workers.dev'; // 7/24 bulut canlı veri (Cloudflare Worker)
+
+function getCloudWorkerUrl() {
+  try {
+    const saved = (localStorage.getItem(WORKER_URL_STORAGE) || '').trim();
+    const raw = saved || DEFAULT_WORKER_URL;
+    return raw.replace(/\/+$/, '');
+  } catch (e) {
+    return DEFAULT_WORKER_URL;
+  }
+}
+
+function setCloudWorkerUrl(url) {
+  try {
+    const clean = String(url || '').trim().replace(/\/+$/, '');
+    if (clean) localStorage.setItem(WORKER_URL_STORAGE, clean);
+    else localStorage.removeItem(WORKER_URL_STORAGE);
+  } catch (e) {}
+}
+
 /* ---------------- OTOMATİK ENFLASYON (TÜFE) ---------------- */
-// 1. kaynak: Yerel sunucu üzerinden resmi TCMB aylık yıllık TÜFE
-// 2. kaynak: Dünya Bankası (World Bank) Türkiye yıllık TÜFE API (CORS açık)
+// 1. kaynak: Yerel sunucu (/api/inflation)
+// 2. kaynak: Cloudflare Worker (<worker>/api/inflation)
+// 3. kaynak: Dünya Bankası (World Bank) Türkiye yıllık TÜFE API (CORS açık)
 async function fetchAutoInflation() {
   if (typeof localProxyAvailable !== 'undefined' && localProxyAvailable) {
     const tcmb = await fetchJSONDirect('/api/inflation', 10000);
     if (tcmb && isFinite(tcmb.annualPct) && tcmb.annualPct > 0) {
       state.inflationAnnualPct = tcmb.annualPct;
       state.inflationMeta = { period: tcmb.period, source: tcmb.source || 'TCMB' };
+      return state.inflationAnnualPct;
+    }
+  }
+  const workerBase = getCloudWorkerUrl();
+  if (workerBase) {
+    const tcmb = await fetchJSONDirect(`${workerBase}/api/inflation`, 10000);
+    if (tcmb && isFinite(tcmb.annualPct) && tcmb.annualPct > 0) {
+      state.inflationAnnualPct = tcmb.annualPct;
+      state.inflationMeta = { period: tcmb.period, source: tcmb.source || 'TCMB (Bulut)' };
       return state.inflationAnnualPct;
     }
   }

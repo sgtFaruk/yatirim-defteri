@@ -373,9 +373,8 @@ function attachLogoListeners(root = document) {
 }
 
 /* ================= YEDEKLI PROXY FETCH ================= */
-// Yerel sunucu (server.py) varsa önce onun /api/proxy ucunu kullanır;
-// yoksa (ör. GitHub Pages) halka açık proxy'lere düşer.
-let localProxyAvailable = location.protocol.startsWith('http');
+// Öncelik: 1) Yerel sunucu (/api/proxy) -> 2) Cloudflare Worker (<worker>/api/proxy) -> 3) Yedek proxy
+let localProxyAvailable = location.protocol.startsWith('http') && (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
 async function fetchWithCorsFallback(targetUrl) {
   if (localProxyAvailable) {
     try {
@@ -384,8 +383,21 @@ async function fetchWithCorsFallback(targetUrl) {
       const res = await fetch(`/api/proxy?url=${encodeURIComponent(targetUrl)}`, { signal: ctrl.signal });
       clearTimeout(tid);
       if (res.ok) return await res.json();
-      if (res.status === 404) localProxyAvailable = false; // statik hosting: yerel proxy yok
-      else return null; // yerel proxy var ama hedef 502/403 döndü: ölü CORS proxy'lerine düşme
+      if (res.status === 404) localProxyAvailable = false;
+      else return null;
+    } catch (e) {
+      localProxyAvailable = false;
+    }
+  }
+  const workerBase = typeof getCloudWorkerUrl === 'function' ? getCloudWorkerUrl() : '';
+  if (workerBase) {
+    try {
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 10000);
+      const res = await fetch(`${workerBase}/api/proxy?url=${encodeURIComponent(targetUrl)}`, { signal: ctrl.signal });
+      clearTimeout(tid);
+      if (res.ok) return await res.json();
+      return null;
     } catch (e) {
       return null;
     }
@@ -2400,8 +2412,13 @@ function bindEvents() {
     renderAll();
   });
 
-  document.getElementById('btnOpenBackup').addEventListener('click', () => document.getElementById('backupModal').classList.remove('hidden'));
+  document.getElementById('btnOpenBackup').addEventListener('click', () => {
+    document.getElementById('backupModal').classList.remove('hidden');
+    refreshWorkerStatusUI();
+  });
   document.getElementById('btnCloseBackupModal').addEventListener('click', () => document.getElementById('backupModal').classList.add('hidden'));
+  document.getElementById('btnSaveWorkerUrl')?.addEventListener('click', testAndSaveWorkerUrl);
+  document.getElementById('btnCopyWorkerCode')?.addEventListener('click', copyWorkerCodeToClipboard);
   document.getElementById('btnDownloadJSON').addEventListener('click', downloadBackupJSON);
   document.getElementById('restoreJsonInput').addEventListener('change', handleRestoreJSON);
   document.getElementById('btnImportBulkCSV').addEventListener('click', importBulkCSV);
@@ -2586,6 +2603,68 @@ function bindEvents() {
     renderAll();
     showToast('İşlem silindi');
   });
+}
+
+function refreshWorkerStatusUI() {
+  const inp = document.getElementById('workerUrlInput');
+  const badge = document.getElementById('workerStatusBadge');
+  if (!badge) return;
+  const wUrl = typeof getCloudWorkerUrl === 'function' ? getCloudWorkerUrl() : '';
+  if (inp) inp.value = wUrl;
+  if (wUrl) {
+    badge.textContent = 'Bulut Worker Bağlı';
+    badge.className = 'text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 mono';
+  } else if (localProxyAvailable) {
+    badge.textContent = 'Yerel Sunucu Aktif';
+    badge.className = 'text-[10px] px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 mono';
+  } else {
+    badge.textContent = 'Bağlı Değil';
+    badge.className = 'text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 mono';
+  }
+}
+
+async function testAndSaveWorkerUrl() {
+  const inp = document.getElementById('workerUrlInput');
+  const msgEl = document.getElementById('workerTestMsg');
+  const raw = (inp?.value || '').trim().replace(/\/+$/, '');
+  if (!raw) {
+    setCloudWorkerUrl('');
+    refreshWorkerStatusUI();
+    if (msgEl) { msgEl.textContent = 'Bulut Worker bağlantısı kaldırıldı.'; msgEl.className = 'text-[11px] text-slate-400'; }
+    showToast('Bulut Worker adresi temizlendi');
+    return;
+  }
+  if (!/^https?:\/\//i.test(raw)) {
+    if (msgEl) { msgEl.textContent = 'URL https:// ile başlamalıdır.'; msgEl.className = 'text-[11px] text-rose-400'; }
+    return;
+  }
+  if (msgEl) { msgEl.textContent = 'Bağlantı test ediliyor...'; msgEl.className = 'text-[11px] text-blue-400'; }
+  try {
+    const health = await fetchJSONDirect(`${raw}/api/health`, 8000);
+    if (!health || !health.ok) throw new Error('Sağlık yanıtı alınamadı');
+    setCloudWorkerUrl(raw);
+    refreshWorkerStatusUI();
+    const inf = await fetchJSONDirect(`${raw}/api/inflation`, 10000);
+    const infTxt = inf?.annualPct ? ` • TCMB TÜFE %${inf.annualPct}` : '';
+    if (msgEl) { msgEl.textContent = `✓ Bağlantı başarılı! (${health.service || 'Worker'}${infTxt})`; msgEl.className = 'text-[11px] text-emerald-400'; }
+    showToast('Bulut canlı veri bağlandı!');
+    refreshAllPrices();
+  } catch (e) {
+    if (msgEl) { msgEl.textContent = 'Bağlantı başarısız: Worker adresini kontrol edin.'; msgEl.className = 'text-[11px] text-rose-400'; }
+    showToast('Worker bağlantısı başarısız');
+  }
+}
+
+async function copyWorkerCodeToClipboard() {
+  try {
+    const res = await fetch('./cloudflare-worker/worker.js');
+    if (!res.ok) throw new Error('Dosya okunamadı');
+    const code = await res.text();
+    await navigator.clipboard.writeText(code);
+    showToast('worker.js kodu panoya kopyalandı!');
+  } catch (e) {
+    showToast('Kopyalanamadı — cloudflare-worker/worker.js dosyasını açın');
+  }
 }
 
 window.addEventListener('DOMContentLoaded', () => {

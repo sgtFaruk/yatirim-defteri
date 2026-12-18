@@ -36,6 +36,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_GET(self):
+        if self.path.startswith("/api/health"):
+            payload = json.dumps({"ok": True, "service": "yatirim-defteri-local"}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         if self.path.startswith("/api/proxy"):
             return self.handle_proxy()
         if self.path.startswith("/api/inflation"):
