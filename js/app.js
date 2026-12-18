@@ -142,7 +142,7 @@ function populatePlatformSelects() {
   const html = '<option value="">Belirtilmedi</option>' + INSTITUTION_GROUPS.map(g =>
     `<optgroup label="${g.group}">${g.items.map(it => `<option value="${it}">${it}</option>`).join('')}</optgroup>`
   ).join('');
-  ['tradePlatformInput', 'editTxPlatform'].forEach(id => {
+  ['tradePlatformInput', 'editTxPlatform', 'qaPlatform'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = html;
   });
@@ -2320,11 +2320,15 @@ function setDisplayCurrency(curr) {
 }
 
 function switchTab(tab) {
-  ['portfolio', 'trade', 'zreport'].forEach(t => {
-    document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
-    document.getElementById('nav-' + t).className = t === tab
-      ? 'nav-btn flex flex-col items-center gap-1 text-blue-400'
-      : 'nav-btn flex flex-col items-center gap-1 text-slate-400 hover:text-white';
+  ['portfolio', 'trade', 'quickadd', 'zreport'].forEach(t => {
+    const sec = document.getElementById('tab-' + t);
+    if (sec) sec.classList.toggle('hidden', t !== tab);
+    const nav = document.getElementById('nav-' + t);
+    if (nav) {
+      nav.className = t === tab
+        ? 'nav-btn flex flex-col items-center gap-1 text-blue-400'
+        : 'nav-btn flex flex-col items-center gap-1 text-slate-400 hover:text-white';
+    }
   });
   if (tab === 'trade') syncTradePriceWithLive(false);
   
