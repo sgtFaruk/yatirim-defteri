@@ -1689,10 +1689,12 @@ function renderAllocation(catTotals, totalValUSD, holdings = []) {
   // Dilimleri hazırla
   let slices;
   if (mode === 'CAT') {
-    slices = CAT_KEYS.map(k => ({
-      key: k, label: CAT_META[k].label, color: CAT_META[k].color,
-      valUSD: catTotals[k] || 0, target: state.targetWeights[k] || 0
-    }));
+    slices = CAT_KEYS
+      .filter(k => (catTotals[k] || 0) > 0)
+      .map(k => ({
+        key: k, label: CAT_META[k].label, color: CAT_META[k].color,
+        valUSD: catTotals[k] || 0, target: state.targetWeights[k] || 0
+      }));
   } else {
     const sorted = [...holdings].sort((a, b) => b.valUSD - a.valUSD);
     const top = sorted.slice(0, 7);
@@ -1719,7 +1721,7 @@ function renderAllocation(catTotals, totalValUSD, holdings = []) {
     if (rest > 0) slices.push({ key: 'OTHER', label: 'Diğer', color: ASSET_PALETTE[7], valUSD: rest });
   }
   slices.forEach(s => (s.pct = totalValUSD > 0 ? (s.valUSD / totalValUSD) * 100 : 0));
-  const hasData = totalValUSD > 0;
+  const hasData = totalValUSD > 0 && slices.length > 0;
 
   // Merkez yazısı
   const setCenter = (label, value, sub) => {
@@ -1772,7 +1774,7 @@ function renderAllocation(catTotals, totalValUSD, holdings = []) {
 
   // Lejant: ilerleme çubuğu + hedef işaretçisi + sapma
   const legend = document.getElementById('allocationLegend');
-  if (mode === 'ASSET' && !slices.length) {
+  if (!slices.length) {
     legend.innerHTML = '<div class="text-center text-[11px] text-slate-500">Henüz varlık yok</div>';
     return;
   }
@@ -1791,15 +1793,15 @@ function renderAllocation(catTotals, totalValUSD, holdings = []) {
     }
     return `
       <div class="${s.symbol ? 'alloc-asset-row cursor-pointer' : ''}" ${s.symbol ? `data-detail-sym="${s.symbol}"` : ''}>
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
+        <div class="flex items-center justify-between gap-1.5">
+          <div class="flex items-center gap-1.5 min-w-0">
             <span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background:${s.color}"></span>
-            <span class="text-slate-200 font-medium truncate">${s.label}</span>
+            <span class="text-[11px] sm:text-xs text-slate-200 font-medium truncate">${s.label}</span>
             ${devHtml}
           </div>
-          <div class="mono text-[11px] shrink-0 text-right">
+          <div class="mono text-[10.5px] sm:text-[11px] shrink-0 text-right">
             <span class="text-slate-400">${formatMoney(s.valUSD)}</span>
-            <span class="font-semibold text-slate-100 ml-1.5">%${s.pct.toFixed(1)}</span>
+            <span class="font-semibold text-slate-100 ml-1">%${s.pct.toFixed(1)}</span>
             ${mode === 'CAT' ? `<span class="text-slate-500">/ %${s.target}</span>` : ''}
           </div>
         </div>
