@@ -2785,14 +2785,16 @@ function initPullToRefresh() {
   const text = document.getElementById('ptrText');
   if (!indicator || !icon || !text) return;
 
-  const THRESHOLD = 58;
-  const MAX_PULL = 84;
+  const THRESHOLD = 46;
+  const MAX_PULL = 80;
   let startY = 0;
   let startX = 0;
   let pulling = false;
   let armed = false;
   let refreshing = false;
   let pullDist = 0;
+
+  const getScrollTop = () => window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
 
   const isModalOpen = () => ['assetDetailModal', 'editTxModal', 'backupModal'].some(id => {
     const el = document.getElementById(id);
@@ -2809,9 +2811,9 @@ function initPullToRefresh() {
     pullDist = 0;
   };
 
-  window.addEventListener('touchstart', e => {
+  document.addEventListener('touchstart', e => {
     if (refreshing || e.touches.length !== 1) return;
-    if (window.scrollY > 2 || isModalOpen()) return;
+    if (getScrollTop() > 2 || isModalOpen()) return;
     if (e.target && e.target.closest('input, textarea, select')) return;
     startY = e.touches[0].clientY;
     startX = e.touches[0].clientX;
@@ -2820,23 +2822,24 @@ function initPullToRefresh() {
     pullDist = 0;
   }, { passive: true });
 
-  window.addEventListener('touchmove', e => {
+  document.addEventListener('touchmove', e => {
     if (!pulling || refreshing) return;
-    if (window.scrollY > 2) { pulling = false; resetUI(); return; }
+    if (getScrollTop() > 2) { pulling = false; resetUI(); return; }
     const dy = e.touches[0].clientY - startY;
     const dx = Math.abs(e.touches[0].clientX - startX);
     if (dy <= 6) {
       if (pullDist > 0) resetUI();
       return;
     }
-    if (dx > dy * 0.75 && pullDist === 0) {
+    if (dx > dy * 0.8 && pullDist === 0) {
       pulling = false;
       return;
     }
-    pullDist = Math.min(MAX_PULL, dy * 0.5);
+    if (e.cancelable) e.preventDefault();
+    pullDist = Math.min(MAX_PULL, dy * 0.55);
     const ratio = Math.min(1, pullDist / THRESHOLD);
-    indicator.style.opacity = String(Math.min(1, ratio * 1.15));
-    indicator.style.transform = `translate(-50%, ${Math.round(-16 + pullDist * 0.48)}px)`;
+    indicator.style.opacity = String(Math.min(1, ratio * 1.2));
+    indicator.style.transform = `translate(-50%, ${Math.round(-14 + pullDist * 0.5)}px)`;
     icon.style.transform = `rotate(${Math.round(ratio * 240)}deg)`;
     const nowArmed = pullDist >= THRESHOLD;
     if (nowArmed !== armed) {
@@ -2844,7 +2847,7 @@ function initPullToRefresh() {
       text.textContent = armed ? 'Bırak, fiyatlar güncellensin' : 'Yenilemek için çek';
       if (armed && navigator.vibrate) try { navigator.vibrate(12); } catch (_) {}
     }
-  }, { passive: true });
+  }, { passive: false });
 
   const finishPull = async () => {
     if (!pulling) return;
@@ -2869,8 +2872,8 @@ function initPullToRefresh() {
     }
   };
 
-  window.addEventListener('touchend', finishPull, { passive: true });
-  window.addEventListener('touchcancel', () => { pulling = false; if (!refreshing) resetUI(); }, { passive: true });
+  document.addEventListener('touchend', finishPull, { passive: true });
+  document.addEventListener('touchcancel', finishPull, { passive: true });
 }
 
 window.addEventListener('DOMContentLoaded', () => {
