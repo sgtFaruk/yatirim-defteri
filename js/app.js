@@ -247,6 +247,12 @@ function formatMoney(amountUSD, overrideCurr, allowMask = true) {
   return (val < 0 ? '-' : '') + sym + abs.toLocaleString('tr-TR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 }
 
+function esc(str) {
+  return String(str == null ? '' : str).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
 function formatRawCurrency(val, curr) {
   let sym;
   if (curr === 'TRY') sym = '₺';
@@ -691,16 +697,16 @@ async function runMarketSearch() {
 function renderSearchList(items, qUpper) {
   const box = document.getElementById('searchResultsList');
   let html = items.map(item => `
-    <button type="button" data-sym="${item.symbol}" data-name="${item.name.replace(/"/g, '')}" data-cat="${item.category}"
+    <button type="button" data-sym="${esc(item.symbol)}" data-name="${esc(item.name)}" data-cat="${esc(item.category)}"
             class="search-result-btn w-full flex items-center justify-between p-2 rounded-lg bg-[#0d1117] hover:bg-[#182030] border border-[#1e2636] text-left transition">
       <div class="flex items-center gap-2.5 min-w-0">
         ${buildAssetLogoHTML(item.symbol, item.category, 'w-7 h-7')}
         <div class="truncate">
-          <div class="text-xs font-bold">${item.symbol}</div>
-          <div class="text-[11px] text-slate-400 truncate">${item.name}</div>
+          <div class="text-xs font-bold">${esc(item.symbol)}</div>
+          <div class="text-[11px] text-slate-400 truncate">${esc(item.name)}</div>
         </div>
       </div>
-      <span class="text-[10px] px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 shrink-0 ml-2">${item.category}</span>
+      <span class="text-[10px] px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 shrink-0 ml-2">${esc(item.category)}</span>
     </button>
   `).join('');
 
@@ -732,7 +738,7 @@ function renderDcaTemplates() {
   if (!wrap) return;
   wrap.innerHTML = state.dcaTemplates.map((tpl, idx) => `
     <button type="button" data-dca-idx="${idx}" class="dca-tpl-btn px-2 py-1 rounded-md bg-blue-500/10 border border-blue-500/30 text-blue-300 hover:bg-blue-500/20">
-      ⚡ ${tpl.symbol} (${tpl.currency === 'TRY' ? '₺' : tpl.currency === 'EUR' ? '€' : '$'}${tpl.amount})
+      ⚡ ${esc(tpl.symbol)} (${tpl.currency === 'TRY' ? '₺' : tpl.currency === 'EUR' ? '€' : '$'}${esc(tpl.amount)})
     </button>
   `).join('');
 }
@@ -1257,11 +1263,11 @@ function renderPlatformSummary(holdings, totalValUSD) {
     const active = ui.platformFilter === p;
     const col = colors[idx % colors.length];
     return `
-      <button type="button" data-plat="${p}" class="platform-filter-btn w-full text-left p-2 rounded-xl border transition ${active ? 'bg-blue-600/15 border-blue-500/60' : 'bg-[#0d1117] border-[#1e2636] hover:border-blue-500/40'}">
+      <button type="button" data-plat="${esc(p)}" class="platform-filter-btn w-full text-left p-2 rounded-xl border transition ${active ? 'bg-blue-600/15 border-blue-500/60' : 'bg-[#0d1117] border-[#1e2636] hover:border-blue-500/40'}">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
             <span class="w-2 h-2 rounded-full shrink-0" style="background:${col}"></span>
-            <span class="font-semibold text-slate-200 truncate">${p}</span>
+            <span class="font-semibold text-slate-200 truncate">${esc(p)}</span>
             <span class="text-[10px] text-slate-500 mono">${count} varlık</span>
           </div>
           <div class="mono text-[11px] shrink-0">
@@ -1796,7 +1802,7 @@ function renderAllocation(catTotals, totalValUSD, holdings = []) {
         <div class="flex items-center justify-between gap-1.5">
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background:${s.color}"></span>
-            <span class="text-[11px] sm:text-xs text-slate-200 font-medium truncate">${s.label}</span>
+            <span class="text-[11px] sm:text-xs text-slate-200 font-medium truncate">${esc(s.label)}</span>
             ${devHtml}
           </div>
           <div class="mono text-[10.5px] sm:text-[11px] shrink-0 text-right">
@@ -1901,19 +1907,19 @@ function renderHoldingsList(holdings, totalValUSD) {
     }
     const platNames = Object.keys(h.platforms || {});
     const platBadge = platNames.length
-      ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-medium">${platNames.join(' + ')}</span>`
+      ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-medium">${esc(platNames.join(' + '))}</span>`
       : '';
     const dryBadge = (h.dryPowderQty || 0) > 0.000001
       ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-semibold">YEDEK AKÇE</span>`
       : '';
 
     return `
-      <button type="button" data-detail-sym="${h.symbol}" class="holding-card-btn w-full text-left card p-3 sm:p-3.5 flex items-center justify-between gap-2 hover:border-blue-500/40 transition">
+      <button type="button" data-detail-sym="${esc(h.symbol)}" class="holding-card-btn w-full text-left card p-3 sm:p-3.5 flex items-center justify-between gap-2 hover:border-blue-500/40 transition">
         <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
           ${buildAssetLogoHTML(h.symbol, h.category, 'w-9 h-9 sm:w-10 sm:h-10')}
           <div class="min-w-0">
             <div class="flex items-center gap-1 flex-wrap">
-              <span class="font-bold text-sm">${h.symbol}</span>
+              <span class="font-bold text-sm">${esc(h.symbol)}</span>
               <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#0d1117] text-slate-400 mono">%${weightPct}</span>
               ${platBadge}
               ${dryBadge}
@@ -2074,9 +2080,9 @@ function openAssetDetailModal(symbol) {
   document.getElementById('detailTxList').innerHTML = txs.map(t => `
     <div class="flex items-center justify-between bg-[#0d1117] px-2.5 py-2 rounded-lg border border-[#1e2636]">
       <div>
-        <span class="font-bold ${t.type === 'BUY' ? 'text-emerald-400' : t.type === 'SELL' ? 'text-rose-400' : 'text-amber-400'}">${t.type}</span>
-        ${t.platform ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 ml-1">${t.platform}</span>` : ''}
-        <span class="text-slate-400 mono ml-1.5">${t.date}</span>
+        <span class="font-bold ${t.type === 'BUY' ? 'text-emerald-400' : t.type === 'SELL' ? 'text-rose-400' : 'text-amber-400'}">${esc(t.type)}</span>
+        ${t.platform ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 ml-1">${esc(t.platform)}</span>` : ''}
+        <span class="text-slate-400 mono ml-1.5">${esc(t.date)}</span>
       </div>
       <div class="mono font-semibold">${t.qty > 0 ? `${t.qty} × $${t.unitUSD.toFixed(2)} • ` : ''}${formatMoney(t.totalUSD)}</div>
     </div>
@@ -2168,7 +2174,7 @@ function populateZMonths() {
   const sel = document.getElementById('zMonthFilter');
   const current = sel.value;
   const months = [...new Set(state.transactions.map(t => t.date.slice(0, 7)))].sort().reverse();
-  sel.innerHTML = '<option value="ALL">Tüm Aylar</option>' + months.map(m => `<option value="${m}">${m}</option>`).join('');
+  sel.innerHTML = '<option value="ALL">Tüm Aylar</option>' + months.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
   if (months.includes(current)) sel.value = current;
 }
 
@@ -2177,7 +2183,7 @@ function populateZTags() {
   if (!sel) return;
   const current = sel.value;
   const tags = [...new Set(state.transactions.flatMap(t => t.tags || []))].sort();
-  sel.innerHTML = '<option value="ALL">Tüm Etiketler</option>' + tags.map(tg => `<option value="${tg}">#${tg}</option>`).join('');
+  sel.innerHTML = '<option value="ALL">Tüm Etiketler</option>' + tags.map(tg => `<option value="${esc(tg)}">#${esc(tg)}</option>`).join('');
   if (tags.includes(current)) sel.value = current;
 }
 
@@ -2186,7 +2192,7 @@ function populateZPlatforms() {
   if (!sel) return;
   const current = sel.value;
   const plats = [...new Set(state.transactions.map(t => t.platform).filter(Boolean))].sort();
-  sel.innerHTML = '<option value="ALL">Tüm Kurumlar</option>' + plats.map(p => `<option value="${p}">${p}</option>`).join('');
+  sel.innerHTML = '<option value="ALL">Tüm Kurumlar</option>' + plats.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
   if (plats.includes(current)) sel.value = current;
 }
 
@@ -2224,21 +2230,21 @@ function renderZReport() {
     const labels = { BUY: 'ALIŞ', SELL: 'SATIŞ', DIVIDEND: 'TEMETTÜ' };
     const currSym = t.tradeCurrency === 'TRY' ? '₺' : t.tradeCurrency === 'EUR' ? '€' : '$';
     return `
-      <div data-edit-id="${t.id}" class="z-tx-row card p-3 sm:p-3.5 flex items-center justify-between gap-2 cursor-pointer hover:border-blue-500/40 transition">
+      <div data-edit-id="${esc(t.id)}" class="z-tx-row card p-3 sm:p-3.5 flex items-center justify-between gap-2 cursor-pointer hover:border-blue-500/40 transition">
         <div class="flex items-center gap-2.5 min-w-0 flex-1">
           ${buildAssetLogoHTML(t.symbol, t.category, 'w-9 h-9')}
           <div class="min-w-0">
             <div class="flex items-center gap-1 flex-wrap">
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${badges[t.type]}">${labels[t.type]}</span>
-              <span class="font-bold text-xs">${t.symbol}</span>
-              ${t.platform ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-medium truncate max-w-[120px]">${t.platform}</span>` : ''}
-              <span class="text-[11px] text-slate-400 mono">${t.date}</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${badges[t.type] || ''}">${labels[t.type] || esc(t.type)}</span>
+              <span class="font-bold text-xs">${esc(t.symbol)}</span>
+              ${t.platform ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-medium truncate max-w-[120px]">${esc(t.platform)}</span>` : ''}
+              <span class="text-[11px] text-slate-400 mono">${esc(t.date)}</span>
             </div>
             <div class="text-[11px] text-slate-400 mono mt-0.5 truncate">
               ${t.type !== 'DIVIDEND' ? `${t.qty} ad × $${t.unitUSD.toFixed(2)} • ` : ''}₺${(t.fxAtTrade || state.usdTry).toFixed(2)} (${currSym})
             </div>
-            ${t.note ? `<div class="text-[11px] text-slate-300 mt-0.5 truncate">${t.note}</div>` : ''}
-            ${(t.tags && t.tags.length) ? `<div class="flex flex-wrap gap-1 mt-1">${t.tags.map(tg => `<span class="tag-chip">#${tg}</span>`).join('')}</div>` : ''}
+            ${t.note ? `<div class="text-[11px] text-slate-300 mt-0.5 truncate">${esc(t.note)}</div>` : ''}
+            ${(t.tags && t.tags.length) ? `<div class="flex flex-wrap gap-1 mt-1">${t.tags.map(tg => `<span class="tag-chip">#${esc(tg)}</span>`).join('')}</div>` : ''}
           </div>
         </div>
         <div class="text-right shrink-0">
