@@ -22,6 +22,42 @@
 </head>
 <body class="pb-24 min-h-screen select-none">
 
+  <!-- AÇILIŞ İNTROSU (Sadece sıfırdan soğuk açılışta oynar; yenilemede çıkmaz) -->
+  <div id="appIntroSplash" class="intro-splash" role="presentation" title="Geçmek için dokunun">
+    <div class="intro-glow"></div>
+    <div class="intro-content">
+      <div class="intro-logo-wrap">
+        <img src="icon-512.svg" alt="Yatırım Defteri" class="intro-logo" />
+      </div>
+      <div class="intro-title">Yatırım Defteri</div>
+      <svg class="intro-spark" viewBox="0 0 180 42" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="introSparkGrad" x1="0" y1="0" x2="180" y2="0" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#3b82f6"/>
+            <stop offset="55%" stop-color="#06b6d4"/>
+            <stop offset="100%" stop-color="#34d399"/>
+          </linearGradient>
+          <filter id="introSparkGlow" x="-20%" y="-40%" width="140%" height="180%">
+            <feGaussianBlur stdDeviation="2.2" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <path class="intro-spark-path" d="M6 34 C24 32, 34 22, 50 25 C66 28, 78 16, 96 19 C114 22, 128 11, 146 13 C158 14, 166 9, 174 6" stroke="url(#introSparkGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" filter="url(#introSparkGlow)"/>
+        <circle class="intro-spark-dot" cx="174" cy="6" r="3.5" fill="#34d399"/>
+      </svg>
+    </div>
+  </div>
+  <script>
+    try {
+      if (sessionStorage.getItem('yd_intro_shown') === '1') {
+        var _s = document.getElementById('appIntroSplash');
+        if (_s) _s.remove();
+      } else {
+        sessionStorage.setItem('yd_intro_shown', '1');
+      }
+    } catch (e) {}
+  </script>
+
   <!-- ÜST BAR (375px mobil taşmasız) -->
   <header class="sticky top-0 z-30 bg-[#0b0e14]/95 backdrop-blur border-b border-[#1e2636] px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
     <div class="flex items-center gap-2 min-w-0 flex-1">

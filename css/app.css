@@ -146,3 +146,123 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
   color: #93c5fd;
   border: 1px solid rgba(96, 165, 250, 0.28);
 }
+
+/* ==================== AÇILIŞ İNTROSU (SPLASH SCREEN) ==================== */
+.intro-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 42%, #111b33 0%, #080b12 62%, #05070c 100%);
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s;
+  cursor: pointer;
+}
+.intro-splash.intro-hide {
+  opacity: 0;
+  transform: scale(1.04);
+  visibility: hidden;
+  pointer-events: none;
+}
+.intro-glow {
+  position: absolute;
+  width: 260px;
+  height: 260px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.28) 0%, rgba(16, 185, 129, 0.14) 45%, transparent 72%);
+  filter: blur(22px);
+  animation: introPulse 1.5s ease-out forwards;
+}
+.intro-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.intro-logo-wrap {
+  width: 88px;
+  height: 88px;
+  border-radius: 26px;
+  padding: 2px;
+  background: linear-gradient(135deg, rgba(96, 165, 250, 0.65), rgba(52, 211, 153, 0.55));
+  box-shadow: 0 18px 45px -10px rgba(37, 99, 235, 0.55);
+  animation: introLogoIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.intro-logo {
+  width: 100%;
+  height: 100%;
+  border-radius: 24px;
+  display: block;
+}
+.intro-title {
+  margin-top: 18px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  background: linear-gradient(180deg, #ffffff 10%, #cbd5e1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 0;
+  transform: translateY(10px);
+  animation: introTextUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.22s forwards;
+}
+.intro-sub {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  opacity: 0;
+  transform: translateY(8px);
+  animation: introTextUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.36s forwards;
+}
+.intro-spark {
+  margin-top: 18px;
+  width: 176px;
+  height: 42px;
+  overflow: visible;
+}
+.intro-spark-path {
+  stroke-dasharray: 220;
+  stroke-dashoffset: 220;
+  animation: introSparkDraw 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.32s forwards;
+}
+.intro-spark-dot {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: introDotPop 0.35s ease-out 1.2s forwards;
+}
+
+@keyframes introLogoIn {
+  0% { opacity: 0; transform: scale(0.68) translateY(12px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes introTextUp {
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes introSparkDraw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes introDotPop {
+  0% { opacity: 0; transform: scale(0.3); }
+  70% { opacity: 1; transform: scale(1.45); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes introPulse {
+  0% { opacity: 0; transform: scale(0.75); }
+  60% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 0.75; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-splash, .intro-logo-wrap, .intro-title, .intro-spark-path, .intro-spark-dot, .intro-glow {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+    stroke-dashoffset: 0;
+  }
+}

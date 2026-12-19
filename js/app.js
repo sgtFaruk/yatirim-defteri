@@ -2727,7 +2727,21 @@ async function copyWorkerCodeToClipboard() {
   }
 }
 
+function initIntroSplash() {
+  const splash = document.getElementById('appIntroSplash');
+  if (!splash) return;
+  const dismiss = () => {
+    if (splash.classList.contains('intro-hide')) return;
+    splash.classList.add('intro-hide');
+    setTimeout(() => splash.remove(), 500);
+  };
+  splash.addEventListener('click', dismiss, { once: true });
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setTimeout(dismiss, reduced ? 250 : 1650);
+}
+
 window.addEventListener('DOMContentLoaded', () => {
+  initIntroSplash();
   loadState();
   populatePlatformSelects();
   bindEvents();
