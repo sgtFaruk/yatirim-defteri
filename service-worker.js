@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yatirim-defteri-v22';
+const CACHE_NAME = 'yatirim-defteri-v23';
 const ASSETS = [
   './',
   './index.html',
@@ -8,7 +8,11 @@ const ASSETS = [
   './js/quickadd.js',
   './manifest.json',
   './icon-512.svg',
-  './maskable-icon-512.svg'
+  './maskable-icon-512.svg',
+  './icon-192.png',
+  './icon-512.png',
+  './maskable-icon-512.png',
+  './apple-touch-icon.png'
 ];
 
 self.addEventListener('install', (event) => {
