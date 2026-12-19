@@ -98,6 +98,16 @@
     </div>
   </header>
 
+  <!-- MOBİL ÇEK-YENİLE (PULL-TO-REFRESH) GÖSTERGESİ -->
+  <div id="ptrIndicator" class="fixed top-14 left-1/2 z-40 pointer-events-none opacity-0 transition-opacity duration-150" style="transform:translate(-50%, -24px)">
+    <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#131822]/95 border border-[#253147] shadow-lg text-[11px] font-medium text-slate-200 backdrop-blur">
+      <svg id="ptrIcon" class="w-3.5 h-3.5 text-blue-400 transition-transform duration-150" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+      </svg>
+      <span id="ptrText">Yenilemek için çek</span>
+    </div>
+  </div>
+
   <!-- ANA İÇERİK -->
   <main class="max-w-lg mx-auto px-3 sm:px-4 pt-3.5 sm:pt-4 space-y-3.5 sm:space-y-4">
 

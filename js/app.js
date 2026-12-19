@@ -2779,8 +2779,103 @@ function initIntroSplash() {
   setTimeout(dismiss, reduced ? 250 : 1650);
 }
 
+function initPullToRefresh() {
+  const indicator = document.getElementById('ptrIndicator');
+  const icon = document.getElementById('ptrIcon');
+  const text = document.getElementById('ptrText');
+  if (!indicator || !icon || !text) return;
+
+  const THRESHOLD = 58;
+  const MAX_PULL = 84;
+  let startY = 0;
+  let startX = 0;
+  let pulling = false;
+  let armed = false;
+  let refreshing = false;
+  let pullDist = 0;
+
+  const isModalOpen = () => ['assetDetailModal', 'editTxModal', 'backupModal'].some(id => {
+    const el = document.getElementById(id);
+    return el && !el.classList.contains('hidden');
+  });
+
+  const resetUI = () => {
+    indicator.style.opacity = '0';
+    indicator.style.transform = 'translate(-50%, -24px)';
+    icon.classList.remove('animate-spin');
+    icon.style.transform = 'rotate(0deg)';
+    text.textContent = 'Yenilemek için çek';
+    armed = false;
+    pullDist = 0;
+  };
+
+  window.addEventListener('touchstart', e => {
+    if (refreshing || e.touches.length !== 1) return;
+    if (window.scrollY > 2 || isModalOpen()) return;
+    if (e.target && e.target.closest('input, textarea, select')) return;
+    startY = e.touches[0].clientY;
+    startX = e.touches[0].clientX;
+    pulling = true;
+    armed = false;
+    pullDist = 0;
+  }, { passive: true });
+
+  window.addEventListener('touchmove', e => {
+    if (!pulling || refreshing) return;
+    if (window.scrollY > 2) { pulling = false; resetUI(); return; }
+    const dy = e.touches[0].clientY - startY;
+    const dx = Math.abs(e.touches[0].clientX - startX);
+    if (dy <= 6) {
+      if (pullDist > 0) resetUI();
+      return;
+    }
+    if (dx > dy * 0.75 && pullDist === 0) {
+      pulling = false;
+      return;
+    }
+    pullDist = Math.min(MAX_PULL, dy * 0.5);
+    const ratio = Math.min(1, pullDist / THRESHOLD);
+    indicator.style.opacity = String(Math.min(1, ratio * 1.15));
+    indicator.style.transform = `translate(-50%, ${Math.round(-16 + pullDist * 0.48)}px)`;
+    icon.style.transform = `rotate(${Math.round(ratio * 240)}deg)`;
+    const nowArmed = pullDist >= THRESHOLD;
+    if (nowArmed !== armed) {
+      armed = nowArmed;
+      text.textContent = armed ? 'Bırak, fiyatlar güncellensin' : 'Yenilemek için çek';
+      if (armed && navigator.vibrate) try { navigator.vibrate(12); } catch (_) {}
+    }
+  }, { passive: true });
+
+  const finishPull = async () => {
+    if (!pulling) return;
+    pulling = false;
+    if (!armed || refreshing) {
+      resetUI();
+      return;
+    }
+    refreshing = true;
+    indicator.style.opacity = '1';
+    indicator.style.transform = 'translate(-50%, 10px)';
+    icon.style.transform = '';
+    icon.classList.add('animate-spin');
+    text.textContent = 'Fiyatlar güncelleniyor...';
+    try {
+      await refreshAllPrices();
+    } finally {
+      setTimeout(() => {
+        refreshing = false;
+        resetUI();
+      }, 350);
+    }
+  };
+
+  window.addEventListener('touchend', finishPull, { passive: true });
+  window.addEventListener('touchcancel', () => { pulling = false; if (!refreshing) resetUI(); }, { passive: true });
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   initIntroSplash();
+  initPullToRefresh();
   loadState();
   populatePlatformSelects();
   bindEvents();
