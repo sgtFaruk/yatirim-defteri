@@ -767,7 +767,7 @@ function selectAsset(symbol, name, category) {
   ui.selectedAsset = { symbol, name, category };
   ui.userEditedPrice = false;
   document.getElementById('tradeAssetTitle').textContent = `${symbol} — ${name}`;
-  const catNames = { US: 'ABD Hisse/ETF', BIST: 'BIST / TEFAS Fon', CRYPTO: 'Kripto Para', METAL: 'Kıymetli Maden', FOREX: 'Döviz' };
+  const catNames = { US: 'ABD Hisse / ETF', BIST: 'BİST Hisse / TEFAS Fon', CRYPTO: 'Kripto', METAL: 'Kıymetli Madenler', FOREX: 'Döviz' };
   document.getElementById('tradeAssetCatLabel').textContent = catNames[category] || category;
 
   const logoWrap = document.getElementById('tradeAssetLogo');
@@ -1654,11 +1654,22 @@ function renderGrowthChart(orderedTxs, currentTotalValUSD) {
 /* ================= KATEGORİ TANIMLARI ================= */
 const CAT_KEYS = ['US', 'BIST', 'CRYPTO', 'METAL', 'FOREX'];
 const CAT_META = {
-  US:     { label: 'ABD Hisse/ETF',    color: '#3b82f6' },
-  BIST:   { label: 'BIST / TEFAS Fon', color: '#ec4899' },
-  CRYPTO: { label: 'Kripto',           color: '#8b5cf6' },
-  METAL:  { label: 'Kıymetli Maden',   color: '#f59e0b' },
-  FOREX:  { label: 'Döviz',            color: '#10b981' }
+  US:     { label: 'ABD Hisse / ETF',        short: 'ABD Hisse / ETF',        color: '#3b82f6' },
+  BIST:   { label: 'BİST Hisse / TEFAS Fon', short: 'BİST Hisse / TEFAS Fon', color: '#ec4899' },
+  CRYPTO: { label: 'Kripto',                 short: 'Kripto',                 color: '#8b5cf6' },
+  METAL:  { label: 'Kıymetli Madenler',      short: 'Kıymetli Madenler',      color: '#f59e0b' },
+  FOREX:  { label: 'Döviz',                  short: 'Döviz',                  color: '#10b981' }
+};
+const ALLOC_FRIENDLY_NAMES = {
+  GAU: 'Gram Altın',
+  XAU: 'Ons Altın',
+  XAG: 'Gram Gümüş',
+  XPT: 'Platin',
+  XPD: 'Paladyum',
+  USD: 'Amerikan Doları',
+  EUR: 'Euro',
+  GBP: 'İngiliz Sterlini',
+  CHF: 'İsviçre Frangı'
 };
 const ASSET_PALETTE = ['#3b82f6', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#06b6d4', '#f43f5e', '#64748b'];
 
@@ -1686,7 +1697,25 @@ function renderAllocation(catTotals, totalValUSD, holdings = []) {
     const sorted = [...holdings].sort((a, b) => b.valUSD - a.valUSD);
     const top = sorted.slice(0, 7);
     const rest = sorted.slice(7).reduce((s, h) => s + h.valUSD, 0);
-    slices = top.map((h, i) => ({ key: h.symbol, label: h.symbol.replace('.IS', ''), sub: h.name, color: ASSET_PALETTE[i], valUSD: h.valUSD, symbol: h.symbol, category: h.category }));
+    slices = top.map((h, i) => {
+      const cleanSym = h.symbol.replace('.IS', '');
+      const friendly = ALLOC_FRIENDLY_NAMES[cleanSym];
+      const label = (h.category === 'METAL' || h.category === 'FOREX')
+        ? (friendly || h.name || cleanSym)
+        : cleanSym;
+      const catMeta = CAT_META[h.category];
+      return {
+        key: h.symbol,
+        label,
+        sub: h.name,
+        catShort: catMeta ? catMeta.short : '',
+        catColor: catMeta ? catMeta.color : '#64748b',
+        color: ASSET_PALETTE[i],
+        valUSD: h.valUSD,
+        symbol: h.symbol,
+        category: h.category
+      };
+    });
     if (rest > 0) slices.push({ key: 'OTHER', label: 'Diğer', color: ASSET_PALETTE[7], valUSD: rest });
   }
   slices.forEach(s => (s.pct = totalValUSD > 0 ? (s.valUSD / totalValUSD) * 100 : 0));
@@ -1757,6 +1786,8 @@ function renderAllocation(catTotals, totalValUSD, holdings = []) {
       const txt = Math.abs(dev) <= 3 ? 'Dengede' : `${dev > 0 ? '+' : ''}${dev.toFixed(0)} puan`;
       devHtml = hasData ? `<span class="text-[9px] px-1.5 py-0.5 rounded ${cls} font-semibold">${txt}</span>` : '';
       marker = `<span class="absolute top-1/2 -translate-y-1/2 w-0.5 h-3 rounded bg-white/80" style="left:calc(${Math.min(100, s.target)}% - 1px)" title="Hedef %${s.target}"></span>`;
+    } else if (s.catShort) {
+      devHtml = `<span class="text-[9px] px-1.5 py-0.5 rounded font-semibold shrink-0" style="background:${hexA(s.catColor, 0.14)}; color:${s.catColor}">${s.catShort}</span>`;
     }
     return `
       <div class="${s.symbol ? 'alloc-asset-row cursor-pointer' : ''}" ${s.symbol ? `data-detail-sym="${s.symbol}"` : ''}>
@@ -1799,7 +1830,7 @@ function calculateRebalance(catTotals, totalValUSD) {
 
   const futureTotalUSD = totalValUSD + addUSD;
   const keys = ['US', 'BIST', 'CRYPTO', 'METAL', 'FOREX'];
-  const names = { US: 'ABD Hisse/ETF', BIST: 'BIST / TEFAS', CRYPTO: 'Kripto', METAL: 'Kıymetli Maden', FOREX: 'Döviz' };
+  const names = { US: 'ABD Hisse / ETF', BIST: 'BİST Hisse / TEFAS Fon', CRYPTO: 'Kripto', METAL: 'Kıymetli Madenler', FOREX: 'Döviz' };
 
   const deficits = keys.map(k => {
     const targetUSD = futureTotalUSD * ((state.targetWeights[k] || 0) / 100);
