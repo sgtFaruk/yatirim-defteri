@@ -2918,7 +2918,15 @@ window.addEventListener('DOMContentLoaded', () => {
   refreshAllPrices();
 });
 
-// Service Worker kayıtlı (PWA desteği)
+// Service Worker kayıtlı (PWA desteği + otomatik taze güncelleme)
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+  navigator.serviceWorker.register('./service-worker.js', { updateViaCache: 'none' })
+    .then(reg => reg.update().catch(() => {}))
+    .catch(() => {});
+  let _swReloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (_swReloaded) return;
+    _swReloaded = true;
+    window.location.reload();
+  });
 }

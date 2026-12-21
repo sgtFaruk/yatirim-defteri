@@ -19,7 +19,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <link rel="stylesheet" href="css/app.css?v=27" />
+  <link rel="stylesheet" href="css/app.css?v=28" />
 </head>
 <body class="pb-28 min-h-screen select-none">
 
@@ -1030,8 +1030,8 @@
   </div>
 
   <!-- ALT NAVİGASYON (FLOATING PILL DOCK) -->
-  <nav class="floating-dock-wrap fixed inset-x-0 z-30 flex justify-center pointer-events-none" aria-label="Ana menü">
-    <div class="floating-dock">
+  <nav class="floating-dock-wrap fixed bottom-4 inset-x-0 z-40 flex justify-center px-4 pointer-events-none" style="bottom: calc(14px + env(safe-area-inset-bottom, 0px));" aria-label="Ana menü">
+    <div class="floating-dock pointer-events-auto inline-flex items-center gap-1.5 px-2 py-1.5 rounded-full bg-[#0b0e16]/95 border border-white/15 shadow-2xl">
       <button type="button" id="nav-portfolio" data-tab="portfolio" class="nav-btn dock-active">
         <svg class="w-[19px] h-[19px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>
         <span>Portföy</span>
@@ -1053,8 +1053,8 @@
 
   <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
-<script src="js/providers.js?v=27"></script>
-<script src="js/app.js?v=27"></script>
-<script src="js/quickadd.js?v=27"></script>
+<script src="js/providers.js?v=28"></script>
+<script src="js/app.js?v=28"></script>
+<script src="js/quickadd.js?v=28"></script>
 </body>
 </html>
