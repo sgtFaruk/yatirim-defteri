@@ -2477,9 +2477,7 @@ function switchTab(tab) {
     if (sec) sec.classList.toggle('hidden', t !== tab);
     const nav = document.getElementById('nav-' + t);
     if (nav) {
-      nav.className = t === tab
-        ? 'nav-btn flex flex-col items-center gap-1 text-blue-400'
-        : 'nav-btn flex flex-col items-center gap-1 text-slate-400 hover:text-white';
+      nav.className = t === tab ? 'nav-btn dock-active' : 'nav-btn';
     }
   });
   if (tab === 'trade') syncTradePriceWithLive(false);
