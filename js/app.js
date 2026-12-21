@@ -1441,9 +1441,13 @@ document.getElementById('btnToggleMonthly').addEventListener('click', () => {
 });
 
 const BENCH_MAP = {
-  VOO: { sym: 'VOO', label: 'S&P 500 (VOO)' },
-  XAU: { sym: 'GC=F', label: 'Ons Altın' },
-  USD: { sym: 'TRY=X', label: 'Dolar (USD/TRY)' }
+  GOLD:    { sym: 'GC=F',     label: 'Altın' },
+  TUFE:    { sym: null,       label: 'TÜFE' },
+  NASDAQ:  { sym: '^IXIC',    label: 'NASDAQ' },
+  SP500:   { sym: '^GSPC',    label: 'S&P 500' },
+  BIST100: { sym: 'XU100.IS', label: 'BIST 100' },
+  BIST30:  { sym: 'XU030.IS', label: 'BIST 30' },
+  USD:     { sym: 'TRY=X',    label: 'Dolar' }
 };
 
 function findPriceAtDate(points, dateStr) {
@@ -1459,7 +1463,7 @@ function findPriceAtDate(points, dateStr) {
 
 async function ensureBenchmarkHistory(benchType) {
   const cfg = BENCH_MAP[benchType];
-  if (!cfg) return null;
+  if (!cfg || !cfg.sym) return null;
   if (ui.benchCache[benchType]) return ui.benchCache[benchType];
   const hist = await fetchAssetHistory(cfg.sym, '5y');
   if (hist && hist.points && hist.points.length) {
@@ -1498,8 +1502,9 @@ function renderGrowthChart(orderedTxs, currentTotalValUSD) {
   }
 
   // Gerçek tarihsel benchmark verisi henüz önbellekte değilse arka planda çekip grafiği güncelle
-  const benchPoints = benchType !== 'NONE' ? ui.benchCache[benchType] : null;
-  if (benchType !== 'NONE' && !benchPoints && orderedTxs.length) {
+  const needsHistory = benchType !== 'NONE' && benchType !== 'TUFE' && benchType !== 'USD';
+  const benchPoints = needsHistory ? ui.benchCache[benchType] : null;
+  if (needsHistory && !benchPoints && orderedTxs.length) {
     if (deltaBadge) deltaBadge.textContent = `${BENCH_MAP[benchType].label} tarihsel verisi yükleniyor...`;
     ensureBenchmarkHistory(benchType).then(pts => {
       if (pts) renderGrowthChart(orderedTxs, currentTotalValUSD);
@@ -1519,23 +1524,38 @@ function renderGrowthChart(orderedTxs, currentTotalValUSD) {
   } else {
     let cumCost = 0;
     let benchUnits = 0;
+    const tufeLots = [];
+    const annualInfRate = (Number(state.inflationAnnualPct) || 0) / 100;
+    const calcTufeAtMs = (targetMs) => tufeLots.reduce((sum, lot) => {
+      const yrs = Math.max(0, (targetMs - lot.ms) / (365 * 86400000));
+      return sum + lot.usd * Math.pow(1 + annualInfRate, yrs);
+    }, 0);
     const qtyBySym = {};
     const lastUnitBySym = {};
     const datePoints = {};
 
     orderedTxs.forEach(tx => {
       const bp = benchPoints ? findPriceAtDate(benchPoints, tx.date) : null;
+      const txMs = new Date(tx.date + 'T12:00:00Z').getTime();
       if (tx.type === 'BUY') {
         cumCost += tx.totalUSD;
         qtyBySym[tx.symbol] = (qtyBySym[tx.symbol] || 0) + tx.qty;
         if (tx.unitUSD > 0) lastUnitBySym[tx.symbol] = tx.unitUSD;
         if (benchType === 'USD') benchUnits += tx.totalUSD;
+        else if (benchType === 'TUFE') tufeLots.push({ ms: txMs, usd: tx.totalUSD });
         else if (bp && bp > 0) benchUnits += tx.totalUSD / bp;
       } else if (tx.type === 'SELL') {
         cumCost = Math.max(0, cumCost - tx.totalUSD);
         qtyBySym[tx.symbol] = Math.max(0, (qtyBySym[tx.symbol] || 0) - tx.qty);
         if (tx.unitUSD > 0) lastUnitBySym[tx.symbol] = tx.unitUSD;
         if (benchType === 'USD') benchUnits = Math.max(0, benchUnits - tx.totalUSD);
+        else if (benchType === 'TUFE') {
+          const cur = calcTufeAtMs(txMs);
+          if (cur > 0) {
+            const keepRatio = Math.max(0, (cur - tx.totalUSD) / cur);
+            tufeLots.forEach(l => { l.usd *= keepRatio; });
+          }
+        }
         else if (bp && bp > 0) benchUnits = Math.max(0, benchUnits - tx.totalUSD / bp);
       } else if (tx.type === 'DIVIDEND') {
         cumCost = Math.max(0, cumCost - tx.totalUSD);
@@ -1545,13 +1565,21 @@ function renderGrowthChart(orderedTxs, currentTotalValUSD) {
       Object.entries(qtyBySym).forEach(([s, q]) => {
         estVal += q * (lastUnitBySym[s] || state.pricesUSD[s] || 0);
       });
-      const benchValUSD = benchType === 'USD' ? benchUnits : (bp ? benchUnits * bp : null);
+      const benchValUSD = benchType === 'USD'
+        ? benchUnits
+        : benchType === 'TUFE'
+          ? calcTufeAtMs(txMs)
+          : (bp ? benchUnits * bp : null);
       datePoints[tx.date] = { cost: cumCost, val: estVal, benchUSD: benchValUSD };
     });
 
     const today = new Date().toISOString().split('T')[0];
     const latestBp = benchPoints ? benchPoints[benchPoints.length - 1].y : null;
-    const todayBenchUSD = benchType === 'USD' ? benchUnits : (latestBp ? benchUnits * latestBp : null);
+    const todayBenchUSD = benchType === 'USD'
+      ? benchUnits
+      : benchType === 'TUFE'
+        ? calcTufeAtMs(Date.now())
+        : (latestBp ? benchUnits * latestBp : null);
     datePoints[today] = { cost: cumCost, val: currentTotalValUSD, benchUSD: todayBenchUSD };
 
     let entries = Object.entries(datePoints).sort((a, b) => a[0].localeCompare(b[0]));
