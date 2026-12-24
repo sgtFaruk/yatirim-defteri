@@ -161,8 +161,6 @@ let ui = {
   platformFilter: 'ALL',
   sortBy: 'VALUE',
   allocMode: 'CAT',
-  growthTf: 'ALL',
-  benchCache: {},
   selectedAsset: { symbol: 'VOO', name: 'Vanguard S&P 500 ETF', category: 'US' },
   tradeType: 'BUY',
   tradeCurrency: 'USD',
@@ -225,8 +223,8 @@ function localDateStr(d = new Date()) {
 }
 
 // Tarihe göre sıralı işlemler; aynı gün içindekiler giriş sırasını korur (liste en yeni başta tutulur)
-function orderedTransactions() {
-  return [...state.transactions].reverse().sort((a, b) => a.date.localeCompare(b.date));
+function orderedTransactions(list = state.transactions) {
+  return [...list].reverse().sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // Belirli bir gün sonunda eldeki adet
@@ -240,10 +238,35 @@ function heldQtyAt(symbol, date) {
   return q;
 }
 
+// Eldekini aşan satışların toplam adedi ve ilk sorunlu satış
+function oversoldIn(list, symbol) {
+  let q = 0, excess = 0, first = null;
+  orderedTransactions(list).forEach(t => {
+    if (t.symbol !== symbol) return;
+    if (t.type === 'BUY') q += t.qty;
+    else if (t.type === 'SELL') {
+      const over = t.qty - q;
+      if (over > t.qty * 1e-9 + 1e-9) { excess += over; first = first || t; }
+      q = Math.max(0, q - t.qty);
+    }
+  });
+  return { excess, first };
+}
+
+// Liste değişikliği bir satışı karşılıksız bırakıyorsa o satışı döndürür (eskiden kalma sorunlar engel olmaz)
+function newOversell(nextList, symbol) {
+  const after = oversoldIn(nextList, symbol);
+  return after.excess > oversoldIn(state.transactions, symbol).excess + 1e-9 ? after.first : null;
+}
+
 // Satış eldeki adedi aşıyorsa uyarı metni, sorun yoksa boş metin döndürür
 function oversellMessage(symbol, date, qty) {
   const held = heldQtyAt(symbol, date);
-  if (qty <= held * (1 + 1e-9) + 1e-9) return '';
+  if (qty <= held * (1 + 1e-9) + 1e-9) {
+    // Geçmişe eklenen satış, sonraki bir satışı karşılıksız bırakabilir
+    const later = newOversell([{ symbol, date, qty, type: 'SELL' }, ...state.transactions], symbol);
+    return later ? `Bu satış eklenirse ${later.date} tarihli ${symbol} satışına yeterli adet kalmıyor` : '';
+  }
   return `${date} tarihinde elinizde ${held.toLocaleString('tr-TR', { maximumFractionDigits: 8 })} adet ${symbol} var`;
 }
 
@@ -321,7 +344,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.remove('opacity-0');
   clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2500);
+  _toastTimer = setTimeout(() => el.classList.add('opacity-0'), Math.max(2500, msg.length * 60));
 }
 
 /* ================= ORİJİNAL LOGO OLUŞTURUCU ================= */
@@ -1127,7 +1150,41 @@ function submitTrade() {
 }
 
 /* ================= PORTFÖY ANALİTİĞI ================= */
+// Canlı fiyat yoksa son işlem fiyatı kullanılır. BIST/TEFAS'ta TL fiyatı sabit kalır,
+// böylece fiyatı girilmemiş fon dolar kuruyla birlikte büyümüş görünmez.
+function currentPriceUSD(h) {
+  const live = state.pricesUSD[h.symbol];
+  if (live > 0) return live;
+  if (h.category === 'BIST' && h.lastUnitTRY > 0) return h.lastUnitTRY / state.usdTry;
+  return h.lastUnitUSD || (h.qty > 0 ? h.costUSD / h.qty : 0);
+}
+
+// 1 USD'nin seçili para birimindeki güncel karşılığı
+function displayRate() {
+  return state.displayCurrency === 'TRY' ? state.usdTry : state.displayCurrency === 'EUR' ? 1 / (state.pricesUSD.EUR || 1) : 1;
+}
+
+// İşlem günündeki USD -> seçili para birimi kuru; maliyet bugünkü kurla değil bununla ölçülür
+function txDisplayRate(tx) {
+  if (state.displayCurrency === 'TRY') return tx.fxAtTrade || state.usdTry;
+  if (state.displayCurrency === 'EUR') return 1 / (historicalEurUsd(tx.date) || state.pricesUSD.EUR || 1);
+  return 1;
+}
+
+// İşlem tutarı, işlem günündeki kurla seçili para biriminde
+function txAmount(tx) {
+  return tx.totalUSD * txDisplayRate(tx);
+}
+
+// Tutar zaten seçili para biriminde
+function formatDisplay(val) {
+  return state.privacyMode ? formatMoney(0) : formatRawCurrency(isFinite(val) ? val : 0, state.displayCurrency);
+}
+
+// Alanların sonundaki D: seçili para birimi (display)
 function computePortfolioAnalytics() {
+  let realizedPnlD = 0;
+  let totalDividendsD = 0;
   const map = {};
   let realizedPnlUSD = 0;
   let totalDividendsUSD = 0;
@@ -1141,6 +1198,9 @@ function computePortfolioAnalytics() {
         category: tx.category,
         qty: 0,
         costUSD: 0,
+        costD: 0,
+        dividendsD: 0,
+        realizedD: 0,
         costTRYHistorical: 0,
         dividendsUSD: 0,
         realizedUSD: 0,
@@ -1151,10 +1211,16 @@ function computePortfolioAnalytics() {
     const h = map[tx.symbol];
     const txFx = tx.fxAtTrade || state.usdTry;
     const plat = tx.platform || '';
+    if (tx.unitUSD > 0 && tx.type !== 'DIVIDEND') {
+      h.lastUnitUSD = tx.unitUSD;
+      h.lastUnitTRY = tx.unitUSD * txFx;
+    }
+    const amtD = txAmount(tx);
     const isDryTagged = (tx.tags || []).some(tg => tg === 'yedek-akce' || tg === 'yedekakce' || tg === 'yedek');
     if (tx.type === 'BUY') {
       h.qty += tx.qty;
       h.costUSD += tx.totalUSD;
+      h.costD += amtD;
       h.costTRYHistorical += tx.totalUSD * txFx;
       if (isDryTagged) h.dryPowderQty += tx.qty;
       if (plat) h.platforms[plat] = (h.platforms[plat] || 0) + tx.qty;
@@ -1168,6 +1234,11 @@ function computePortfolioAnalytics() {
         // Kayıtta eldekinden fazla satış varsa gelirin yalnızca karşılığı olan kısmını say
         const pnl = tx.totalUSD * (tx.qty > 0 ? soldQty / tx.qty : 0) - costBasisSold;
         h.realizedUSD += pnl;
+        const costSoldD = (h.costD / h.qty) * soldQty;
+        const pnlD = amtD * (tx.qty > 0 ? soldQty / tx.qty : 0) - costSoldD;
+        h.realizedD += pnlD;
+        realizedPnlD += pnlD;
+        h.costD -= costSoldD;
         realizedPnlUSD += pnl;
         h.qty -= soldQty;
         h.dryPowderQty = Math.max(0, isDryTagged ? (h.dryPowderQty - soldQty) : (h.dryPowderQty - soldQty * dryRatio));
@@ -1180,6 +1251,9 @@ function computePortfolioAnalytics() {
       }
     } else if (tx.type === 'DIVIDEND') {
       h.dividendsUSD += tx.totalUSD;
+      h.dividendsD += amtD;
+      totalDividendsD += amtD;
+      h.costD = Math.max(0, h.costD - amtD);
       totalDividendsUSD += tx.totalUSD;
       h.costUSD = Math.max(0, h.costUSD - tx.totalUSD);
       h.costTRYHistorical = Math.max(0, h.costTRYHistorical - tx.totalUSD * txFx);
@@ -1187,7 +1261,7 @@ function computePortfolioAnalytics() {
   });
 
   const holdings = Object.values(map).filter(h => h.qty > 0.000001);
-  return { holdings, allAssetsMap: map, realizedPnlUSD, totalDividendsUSD, ordered };
+  return { holdings, allAssetsMap: map, realizedPnlUSD, totalDividendsUSD, realizedPnlD, totalDividendsD, ordered };
 }
 
 function getMonthlySummary() {
@@ -1196,9 +1270,9 @@ function getMonthlySummary() {
   ordered.forEach(tx => {
     const m = tx.date.slice(0, 7);
     if (!months[m]) months[m] = { buy: 0, sell: 0, div: 0 };
-    if (tx.type === 'BUY') months[m].buy += tx.totalUSD;
-    else if (tx.type === 'SELL') months[m].sell += tx.totalUSD;
-    else if (tx.type === 'DIVIDEND') months[m].div += tx.totalUSD;
+    if (tx.type === 'BUY') months[m].buy += txAmount(tx);
+    else if (tx.type === 'SELL') months[m].sell += txAmount(tx);
+    else if (tx.type === 'DIVIDEND') months[m].div += txAmount(tx);
   });
   const sorted = Object.entries(months).sort().slice(-6);
   return sorted.map(([m, v]) => ({
@@ -1215,9 +1289,9 @@ function getMonthlySummary() {
   ordered.forEach(tx => {
     const y = tx.date.slice(0, 4); // yılı al
     if (!months[y]) months[y] = { buy: 0, sell: 0, div: 0 };
-    if (tx.type === 'BUY') months[y].buy += tx.totalUSD;
-    else if (tx.type === 'SELL') months[y].sell += tx.totalUSD;
-    else if (tx.type === 'DIVIDEND') months[y].div += tx.totalUSD;
+    if (tx.type === 'BUY') months[y].buy += txAmount(tx);
+    else if (tx.type === 'SELL') months[y].sell += txAmount(tx);
+    else if (tx.type === 'DIVIDEND') months[y].div += txAmount(tx);
   });
   // Yılları sırala (en yeni üstte)
   return Object.entries(months).sort((a, b) => b[0] - a[0]).map(([y, v]) => ({
@@ -1233,37 +1307,38 @@ function renderAll() {
   document.getElementById('liveRateBadge').textContent = `USD ₺${state.usdTry.toFixed(2)} • EUR ₺${state.eurTry.toFixed(2)}`;
   checkBackupReminder();
 
-  const { holdings, realizedPnlUSD, totalDividendsUSD, ordered } = computePortfolioAnalytics();
+  const { holdings, realizedPnlD, totalDividendsD, ordered } = computePortfolioAnalytics();
 
   let totalValUSD = 0;
   let totalCostUSD = 0;
-  let unrealizedPnlUSD = 0;
+  let totalCostD = 0;
+  const rateNow = displayRate();
   const catTotals = { US: 0, BIST: 0, CRYPTO: 0, METAL: 0, FOREX: 0 };
 
   holdings.forEach(h => {
-    const liveUSD = (state.pricesUSD[h.symbol] > 0) ? state.pricesUSD[h.symbol] : (h.qty > 0 ? h.costUSD / h.qty : 0);
+    const liveUSD = currentPriceUSD(h);
     h.liveUSD = liveUSD;
     h.valUSD = h.qty * liveUSD;
     h.pnlUSD = h.valUSD - h.costUSD;
     h.realUsdPct = h.costUSD > 0 ? (h.pnlUSD / h.costUSD) * 100 : 0;
-    const currentValTRY = h.valUSD * state.usdTry;
-    h.nominalTryPct = h.costTRYHistorical > 0 ? ((currentValTRY - h.costTRYHistorical) / h.costTRYHistorical) * 100 : h.realUsdPct;
+    h.pnlD = h.valUSD * rateNow - h.costD;
+    h.pnlPct = h.costD > 0 ? (h.pnlD / h.costD) * 100 : 0;
     totalValUSD += h.valUSD;
     totalCostUSD += h.costUSD;
-    unrealizedPnlUSD += isFinite(h.pnlUSD) ? h.pnlUSD : 0;
+    totalCostD += h.costD;
     if (catTotals[h.category] !== undefined) catTotals[h.category] += h.valUSD;
   });
 
-  const totalPnlUSD = totalValUSD - totalCostUSD;
-  const totalPnlPct = totalCostUSD > 0 ? (totalPnlUSD / totalCostUSD) * 100 : 0;
+  const totalPnlD = totalValUSD * rateNow - totalCostD;
+  const totalPnlPct = totalCostD > 0 ? (totalPnlD / totalCostD) * 100 : 0;
 
   document.getElementById('totalPortfolioValue').textContent = formatMoney(totalValUSD);
-  document.getElementById('totalCostValue').textContent = formatMoney(totalCostUSD);
+  document.getElementById('totalCostValue').textContent = formatDisplay(totalCostD);
 
   const badge = document.getElementById('totalPnlBadge');
-  const pos = totalPnlUSD >= 0;
+  const pos = totalPnlD >= 0;
   badge.className = `mono font-semibold px-2 py-0.5 rounded ${pos ? 'bg-emerald-500/10 text-emerald-400' : 'bg-rose-500/10 text-rose-400'}`;
-  badge.textContent = `${pos ? '+' : ''}${formatMoney(totalPnlUSD)} (${pos ? '+' : ''}%${totalPnlPct.toFixed(2)})`;
+  badge.textContent = `${pos ? '+' : ''}${formatDisplay(totalPnlD)} (${pos ? '+' : ''}%${totalPnlPct.toFixed(2)})`;
 
   // Enflasyondan arındırılmış reel getiri (TCMB / World Bank otomatik yıllık TÜFE)
   const infPct = Number(state.inflationAnnualPct) || 0;
@@ -1306,15 +1381,14 @@ function renderAll() {
   renderGoalCard(totalValUSD, ordered);
 
   const rEl = document.getElementById('realizedPnlText');
-  rEl.textContent = `${realizedPnlUSD >= 0 ? '+' : ''}${formatMoney(realizedPnlUSD)}`;
-  rEl.className = `mono font-semibold mt-0.5 ${realizedPnlUSD >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+  rEl.textContent = `${realizedPnlD >= 0 ? '+' : ''}${formatDisplay(realizedPnlD)}`;
+  rEl.className = `mono font-semibold mt-0.5 ${realizedPnlD >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
 
   const uEl = document.getElementById('unrealizedPnlText');
-  const _u = isFinite(unrealizedPnlUSD) ? unrealizedPnlUSD : 0;
-  uEl.textContent = `${_u >= 0 ? '+' : ''}${formatMoney(_u)}`;
-  uEl.className = `mono font-semibold mt-0.5 ${unrealizedPnlUSD >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+  uEl.textContent = `${totalPnlD >= 0 ? '+' : ''}${formatDisplay(totalPnlD)}`;
+  uEl.className = `mono font-semibold mt-0.5 ${totalPnlD >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
 
-  document.getElementById('totalDividendsText').textContent = formatMoney(totalDividendsUSD);
+  document.getElementById('totalDividendsText').textContent = formatDisplay(totalDividendsD);
 
   const cashDryUSD = (state.dryPowder.USD || 0) + ((state.dryPowder.TRY || 0) / state.usdTry) + ((state.dryPowder.EUR || 0) * state.pricesUSD.EUR);
   const taggedDryHoldings = holdings.filter(h => (h.dryPowderQty || 0) > 0.000001);
@@ -1356,7 +1430,7 @@ function renderAll() {
     warnBox.classList.add('hidden');
   }
 
-  renderGrowthChart(ordered, totalValUSD);
+  renderGrowthChart(); // growth.js
   renderAllocation(catTotals, totalValUSD, holdings);
   calculateRebalance(catTotals, totalValUSD);
   renderPlatformSummary(holdings, totalValUSD);
@@ -1459,12 +1533,12 @@ function renderTopMovers(holdings) {
     row.classList.add('hidden');
     return;
   }
-  const sorted = [...holdings].sort((a, b) => b.realUsdPct - a.realUsdPct);
+  const sorted = [...holdings].sort((a, b) => b.pnlPct - a.pnlPct);
   const best = sorted[0];
   const worst = sorted[sorted.length - 1];
 
   const buildCard = (title, h, accentCls, titleCls) => {
-    const pos = h.realUsdPct >= 0;
+    const pos = h.pnlPct >= 0;
     return `
       <button type="button" data-detail-sym="${esc(h.symbol)}" class="top-mover-btn text-left card p-2.5 sm:p-3 border ${accentCls} hover:border-blue-500/50 transition min-w-0 overflow-hidden">
         <div class="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider ${titleCls} mb-1.5 truncate">${title}</div>
@@ -1473,10 +1547,10 @@ function renderTopMovers(holdings) {
           <div class="min-w-0 flex-1">
             <div class="flex items-baseline justify-between gap-1">
               <span class="text-xs font-bold truncate">${esc(h.symbol.replace('.IS', ''))}</span>
-              <span class="text-[11px] mono font-semibold shrink-0 ${pos ? 'text-emerald-400' : 'text-rose-400'}">${pos ? '+' : ''}%${h.realUsdPct.toFixed(1)}</span>
+              <span class="text-[11px] mono font-semibold shrink-0 ${pos ? 'text-emerald-400' : 'text-rose-400'}">${pos ? '+' : ''}%${h.pnlPct.toFixed(1)}</span>
             </div>
             <div class="mono text-[10px] truncate ${pos ? 'text-emerald-300/90' : 'text-rose-300/90'}">
-              ${pos ? '+' : ''}${formatMoney(h.pnlUSD)}
+              ${pos ? '+' : ''}${formatDisplay(h.pnlD)}
             </div>
           </div>
         </div>
@@ -1525,11 +1599,11 @@ function renderYearlySummary() {
           return `
             <tr class="border-b border-[#1e2636]/60">
               <td class="py-1.5 mono font-semibold text-slate-200">${d.year}</td>
-              <td class="py-1.5 mono text-right text-rose-400">-${formatMoney(d.buy)}</td>
-              <td class="py-1.5 mono text-right text-emerald-400">+${formatMoney(d.sell)}</td>
-              <td class="py-1.5 mono text-right text-amber-400">+${formatMoney(d.div)}</td>
+              <td class="py-1.5 mono text-right text-rose-400">-${formatDisplay(d.buy)}</td>
+              <td class="py-1.5 mono text-right text-emerald-400">+${formatDisplay(d.sell)}</td>
+              <td class="py-1.5 mono text-right text-amber-400">+${formatDisplay(d.div)}</td>
               <td class="py-1.5 mono text-right font-semibold ${netPos ? 'text-emerald-400' : 'text-rose-400'}">
-                ${netPos ? '+' : ''}${formatMoney(d.net)}
+                ${netPos ? '+' : ''}${formatDisplay(d.net)}
               </td>
             </tr>
           `;
@@ -1591,11 +1665,11 @@ function renderMonthlySummary() {
     return `
       <tr class="border-b border-[#1e2636]">
         <td class="py-1 mono text-slate-300">${d.month}</td>
-        <td class="py-1 mono text-right text-rose-400">-${formatMoney(d.buy)}</td>
-        <td class="py-1 mono text-right text-emerald-400">+${formatMoney(d.sell)}</td>
-        <td class="py-1 mono text-right text-amber-400">+${formatMoney(d.div)}</td>
+        <td class="py-1 mono text-right text-rose-400">-${formatDisplay(d.buy)}</td>
+        <td class="py-1 mono text-right text-emerald-400">+${formatDisplay(d.sell)}</td>
+        <td class="py-1 mono text-right text-amber-400">+${formatDisplay(d.div)}</td>
         <td class="py-1 mono text-right font-semibold ${netPos ? 'text-emerald-400' : 'text-rose-400'}">
-          ${netPos ? '+' : ''}${formatMoney(d.net)}
+          ${netPos ? '+' : ''}${formatDisplay(d.net)}
         </td>
       </tr>
     `;
@@ -1606,277 +1680,6 @@ document.getElementById('btnToggleMonthly').addEventListener('click', () => {
   ui.monthlyPanelOpen = !ui.monthlyPanelOpen;
   renderMonthlySummary();
 });
-
-const BENCH_MAP = {
-  GOLD:    { sym: 'GC=F',     label: 'Altın' },
-  TUFE:    { sym: null,       label: 'TÜFE' },
-  NASDAQ:  { sym: '^IXIC',    label: 'NASDAQ' },
-  SP500:   { sym: '^GSPC',    label: 'S&P 500' },
-  BIST100: { sym: 'XU100.IS', label: 'BIST 100' },
-  BIST30:  { sym: 'XU030.IS', label: 'BIST 30' },
-  USD:     { sym: 'TRY=X',    label: 'Dolar' }
-};
-
-function findPriceAtDate(points, dateStr) {
-  if (!points || !points.length) return null;
-  const targetMs = new Date(dateStr + 'T23:59:59Z').getTime();
-  let chosen = points[0].y;
-  for (let i = 0; i < points.length; i++) {
-    if (points[i].t <= targetMs) chosen = points[i].y;
-    else break;
-  }
-  return chosen;
-}
-
-function ensureBenchmarkHistory(benchType) {
-  const cfg = BENCH_MAP[benchType];
-  if (!cfg || !cfg.sym) return Promise.resolve(null);
-  if (ui.benchCache[benchType]) return Promise.resolve(ui.benchCache[benchType]);
-  ui.benchPending = ui.benchPending || {};
-  if (!ui.benchPending[benchType]) {
-    ui.benchPending[benchType] = loadBenchmarkHistory(benchType, cfg).catch(() => null)
-      .finally(() => { delete ui.benchPending[benchType]; });
-  }
-  return ui.benchPending[benchType];
-}
-
-async function loadBenchmarkHistory(benchType, cfg) {
-  const isTRY = cfg.sym.endsWith('.IS');
-  const [hist, fxHist] = await Promise.all([
-    fetchAssetHistory(cfg.sym, '5y'),
-    isTRY ? fetchAssetHistory('TRY=X', '5y') : null
-  ]);
-  let points = hist?.points || [];
-  if (!points.length) return null;
-  if (isTRY) {
-    // Portföy USD bazında izleniyor; BIST endeksini de o günün kuruyla USD'ye çevir
-    const fx = fxHist?.points || [];
-    if (!fx.length) return null;
-    let j = 0;
-    points = points.map(p => {
-      while (j + 1 < fx.length && fx[j + 1].t <= p.t) j++;
-      return { t: p.t, y: (p.y * state.usdTry) / fx[j].y };
-    });
-  }
-  ui.benchCache[benchType] = points;
-  return points;
-}
-
-function renderGrowthChart(orderedTxs, currentTotalValUSD) {
-  const canvas = document.getElementById('growthChart');
-  if (!canvas || typeof Chart === 'undefined') return;
-
-  const mult = state.displayCurrency === 'TRY' ? state.usdTry : (state.displayCurrency === 'EUR' ? 1 / state.pricesUSD.EUR : 1);
-  const benchType = document.getElementById('benchmarkSelect').value;
-  const tf = ui.growthTf || 'ALL';
-
-  document.querySelectorAll('.growth-tf-btn').forEach(b => {
-    b.className = b.dataset.growthTf === tf
-      ? 'growth-tf-btn px-1.5 py-0.5 rounded text-[10px] bg-blue-600 text-white'
-      : 'growth-tf-btn px-1.5 py-0.5 rounded text-[10px] bg-[#0d1117] border border-[#263042] text-slate-400';
-  });
-
-  const benchLegend = document.getElementById('benchLegendItem');
-  const benchLegendName = document.getElementById('benchLegendName');
-  const deltaBadge = document.getElementById('benchmarkDeltaBadge');
-  if (benchLegend) {
-    if (benchType !== 'NONE') {
-      benchLegend.classList.remove('hidden');
-      benchLegend.classList.add('flex');
-      if (benchLegendName) benchLegendName.textContent = BENCH_MAP[benchType]?.label || benchType;
-    } else {
-      benchLegend.classList.add('hidden');
-      benchLegend.classList.remove('flex');
-    }
-  }
-
-  // Gerçek tarihsel benchmark verisi henüz önbellekte değilse arka planda çekip grafiği güncelle
-  const needsHistory = benchType !== 'NONE' && benchType !== 'TUFE' && benchType !== 'USD';
-  const benchPoints = needsHistory ? ui.benchCache[benchType] : null;
-  if (needsHistory && !benchPoints && orderedTxs.length) {
-    if (deltaBadge) deltaBadge.textContent = `${BENCH_MAP[benchType].label} tarihsel verisi yükleniyor...`;
-    ensureBenchmarkHistory(benchType).then(pts => {
-      if (document.getElementById('benchmarkSelect').value !== benchType) return;
-      if (pts) renderAll();
-      else if (deltaBadge) deltaBadge.textContent = `${BENCH_MAP[benchType].label} verisi alınamadı`;
-    });
-  }
-
-  let labels = [];
-  let costSeries = [];
-  let valSeries = [];
-  let benchSeries = [];
-
-  if (!orderedTxs.length) {
-    labels = ['Başlangıç', 'Bugün'];
-    costSeries = [0, 0];
-    valSeries = [0, 0];
-    if (deltaBadge) deltaBadge.textContent = 'İşlem eklendikçe portföy büyümesi burada çizilir';
-  } else {
-    let cumCost = 0;
-    let benchUnits = 0;
-    const tufeLots = [];
-    const annualInfRate = (Number(state.inflationAnnualPct) || 0) / 100;
-    // TL tutarı enflasyonla büyüt, sonra o günün kuruyla USD'ye çevir
-    const calcTufeAtMs = (targetMs, fx) => tufeLots.reduce((sum, lot) => {
-      const yrs = Math.max(0, (targetMs - lot.ms) / (365 * 86400000));
-      return sum + lot.tl * Math.pow(1 + annualInfRate, yrs);
-    }, 0) / fx;
-    const qtyBySym = {};
-    const lastUnitBySym = {};
-    const datePoints = {};
-
-    orderedTxs.forEach(tx => {
-      const bp = benchPoints ? findPriceAtDate(benchPoints, tx.date) : null;
-      const txMs = new Date(tx.date + 'T12:00:00Z').getTime();
-      const txFx = tx.fxAtTrade || state.usdTry;
-      if (tx.type === 'BUY') {
-        cumCost += tx.totalUSD;
-        qtyBySym[tx.symbol] = (qtyBySym[tx.symbol] || 0) + tx.qty;
-        if (tx.unitUSD > 0) lastUnitBySym[tx.symbol] = tx.unitUSD;
-        if (benchType === 'USD') benchUnits += tx.totalUSD;
-        else if (benchType === 'TUFE') tufeLots.push({ ms: txMs, tl: tx.totalUSD * txFx });
-        else if (bp && bp > 0) benchUnits += tx.totalUSD / bp;
-      } else if (tx.type === 'SELL') {
-        cumCost = Math.max(0, cumCost - tx.totalUSD);
-        qtyBySym[tx.symbol] = Math.max(0, (qtyBySym[tx.symbol] || 0) - tx.qty);
-        if (tx.unitUSD > 0) lastUnitBySym[tx.symbol] = tx.unitUSD;
-        if (benchType === 'USD') benchUnits = Math.max(0, benchUnits - tx.totalUSD);
-        else if (benchType === 'TUFE') {
-          const cur = calcTufeAtMs(txMs, txFx);
-          if (cur > 0) {
-            const keepRatio = Math.max(0, (cur - tx.totalUSD) / cur);
-            tufeLots.forEach(l => { l.tl *= keepRatio; });
-          }
-        }
-        else if (bp && bp > 0) benchUnits = Math.max(0, benchUnits - tx.totalUSD / bp);
-      } else if (tx.type === 'DIVIDEND') {
-        cumCost = Math.max(0, cumCost - tx.totalUSD);
-      }
-
-      let estVal = 0;
-      Object.entries(qtyBySym).forEach(([s, q]) => {
-        estVal += q * (lastUnitBySym[s] || state.pricesUSD[s] || 0);
-      });
-      const benchValUSD = benchType === 'USD'
-        ? benchUnits
-        : benchType === 'TUFE'
-          ? calcTufeAtMs(txMs, txFx)
-          : (bp ? benchUnits * bp : null);
-      datePoints[tx.date] = { cost: cumCost, val: estVal, benchUSD: benchValUSD };
-    });
-
-    const today = localDateStr();
-    const latestBp = benchPoints ? benchPoints[benchPoints.length - 1].y : null;
-    const todayBenchUSD = benchType === 'USD'
-      ? benchUnits
-      : benchType === 'TUFE'
-        ? calcTufeAtMs(Date.now(), state.usdTry)
-        : (latestBp ? benchUnits * latestBp : null);
-    datePoints[today] = { cost: cumCost, val: currentTotalValUSD, benchUSD: todayBenchUSD };
-
-    let entries = Object.entries(datePoints).sort((a, b) => a[0].localeCompare(b[0]));
-
-    // Zaman aralığı filtresi
-    if (tf !== 'ALL' && entries.length > 1) {
-      const daysMap = { '1mo': 30, '3mo': 90, '6mo': 180, '1y': 365 };
-      const cutoff = localDateStr(new Date(Date.now() - (daysMap[tf] || 365) * 86400000));
-      const filtered = entries.filter(([d]) => d >= cutoff);
-      if (filtered.length >= 2) entries = filtered;
-    }
-
-    entries.forEach(([d, v]) => {
-      labels.push(d.slice(2));
-      costSeries.push(+(v.cost * mult).toFixed(2));
-      valSeries.push(+(v.val * mult).toFixed(2));
-      if (benchType !== 'NONE' && (!needsHistory || benchPoints)) {
-        benchSeries.push(v.benchUSD != null ? +(v.benchUSD * mult).toFixed(2) : null);
-      }
-    });
-
-    if (deltaBadge) {
-      const lastVal = valSeries[valSeries.length - 1] || 0;
-      const lastCost = costSeries[costSeries.length - 1] || 0;
-      const portPct = lastCost > 0 ? ((lastVal - lastCost) / lastCost) * 100 : 0;
-      if (benchType !== 'NONE' && benchSeries.length) {
-        const lastBench = benchSeries[benchSeries.length - 1] || 0;
-        const benchPct = lastCost > 0 ? ((lastBench - lastCost) / lastCost) * 100 : 0;
-        const diff = portPct - benchPct;
-        deltaBadge.innerHTML = `Portföy <b class="${portPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${portPct >= 0 ? '+' : ''}%${portPct.toFixed(1)}</b> • ${BENCH_MAP[benchType].label} <b class="text-amber-400">${benchPct >= 0 ? '+' : ''}%${benchPct.toFixed(1)}</b> (${diff >= 0 ? '+' : ''}${diff.toFixed(1)} puan)`;
-      } else if (benchType === 'NONE') {
-        deltaBadge.textContent = `Dönem sonu getiri: ${portPct >= 0 ? '+' : ''}%${portPct.toFixed(1)}`;
-      }
-    }
-  }
-
-  const datasets = [
-    {
-      label: 'Portföy Değeri',
-      data: valSeries,
-      borderColor: '#3b82f6',
-      backgroundColor: 'rgba(59, 130, 246, 0.14)',
-      fill: true,
-      tension: 0.3,
-      pointRadius: valSeries.length <= 15 ? 3 : 0,
-      pointHoverRadius: 5,
-      borderWidth: 2
-    },
-    {
-      label: 'Net Maliyet',
-      data: costSeries,
-      borderColor: '#64748b',
-      borderDash: [4, 4],
-      tension: 0.2,
-      pointRadius: 0,
-      pointHoverRadius: 4,
-      borderWidth: 1.5
-    }
-  ];
-
-  if (benchType !== 'NONE' && benchSeries.length) {
-    datasets.push({
-      label: BENCH_MAP[benchType]?.label || benchType,
-      data: benchSeries,
-      borderColor: '#f59e0b',
-      tension: 0.3,
-      pointRadius: 0,
-      pointHoverRadius: 4,
-      borderWidth: 1.8
-    });
-  }
-
-  const currSym = state.displayCurrency === 'TRY' ? '₺' : state.displayCurrency === 'EUR' ? '€' : '$';
-  if (ui.growthChart) ui.growthChart.destroy();
-  ui.growthChart = new Chart(canvas.getContext('2d'), {
-    type: 'line',
-    data: { labels, datasets },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: { duration: 400 },
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          enabled: !state.privacyMode,
-          backgroundColor: 'rgba(13, 18, 27, 0.95)',
-          borderColor: '#253147',
-          borderWidth: 1,
-          titleColor: '#94a3b8',
-          bodyColor: '#e6edf3',
-          padding: 10,
-          callbacks: {
-            label: ctx => `${ctx.dataset.label}: ${currSym}${Number(ctx.parsed.y || 0).toLocaleString('tr-TR', { maximumFractionDigits: 2 })}`
-          }
-        }
-      },
-      scales: {
-        x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 10 }, maxTicksLimit: 6 } },
-        y: { grid: { color: '#1e2636' }, ticks: { display: !state.privacyMode, color: '#64748b', font: { size: 10 }, maxTicksLimit: 5 } }
-      }
-    }
-  });
-}
 
 /* ================= KATEGORİ TANIMLARI ================= */
 const CAT_KEYS = ['US', 'BIST', 'CRYPTO', 'METAL', 'FOREX'];
@@ -2061,8 +1864,10 @@ function calculateRebalance(catTotals, totalValUSD) {
   const keys = ['US', 'BIST', 'CRYPTO', 'METAL', 'FOREX'];
   const names = { US: 'ABD Hisse / ETF', BIST: 'BİST Hisse / TEFAS Fon', CRYPTO: 'Kripto', METAL: 'Kıymetli Madenler', FOREX: 'Döviz' };
 
+  // Eski kayıtlarda toplam 100 olmayabilir; oranları koruyarak hesapla
+  const weightSum = keys.reduce((s, k) => s + (state.targetWeights[k] || 0), 0) || 1;
   const deficits = keys.map(k => {
-    const targetUSD = futureTotalUSD * ((state.targetWeights[k] || 0) / 100);
+    const targetUSD = futureTotalUSD * ((state.targetWeights[k] || 0) / weightSum);
     const needUSD = Math.max(0, targetUSD - (catTotals[k] || 0));
     return { k, name: names[k], needUSD };
   });
@@ -2097,7 +1902,7 @@ function renderHoldingsList(holdings, totalValUSD) {
   }
 
   if (ui.sortBy === 'VALUE') filtered.sort((a, b) => b.valUSD - a.valUSD);
-  else if (ui.sortBy === 'PNL') filtered.sort((a, b) => b.realUsdPct - a.realUsdPct);
+  else if (ui.sortBy === 'PNL') filtered.sort((a, b) => b.pnlPct - a.pnlPct);
   else if (ui.sortBy === 'ALPHA') filtered.sort((a, b) => a.symbol.localeCompare(b.symbol));
 
   if (!filtered.length) {
@@ -2111,8 +1916,8 @@ function renderHoldingsList(holdings, totalValUSD) {
   }
 
   list.innerHTML = filtered.map(h => {
-    const pos = h.pnlUSD >= 0;
-    const avgUSD = h.qty > 0 ? h.costUSD / h.qty : 0;
+    const pos = h.pnlD >= 0;
+    const avgD = h.qty > 0 ? h.costD / h.qty : 0;
     const weightPct = totalValUSD > 0 ? ((h.valUSD / totalValUSD) * 100).toFixed(0) : 0;
     const change = state.priceChange[h.symbol];
     const alertObj = state.alerts[h.symbol] || {};
@@ -2148,16 +1953,16 @@ function renderHoldingsList(holdings, totalValUSD) {
               ${changeHtml}
             </div>
             <div class="text-[11px] text-slate-400 mt-0.5 mono truncate">
-              ${state.privacyMode ? '•••' : h.qty.toLocaleString('tr-TR', { maximumFractionDigits: 4 })} ad • Ort: ${formatMoney(avgUSD)}
+              ${state.privacyMode ? '•••' : h.qty.toLocaleString('tr-TR', { maximumFractionDigits: 4 })} ad • Ort: ${formatDisplay(avgD)}
             </div>
           </div>
         </div>
         <div class="text-right shrink-0">
           <div class="font-bold text-sm mono">${formatMoney(h.valUSD)}</div>
           <div class="text-[11px] mono font-semibold ${pos ? 'text-emerald-400' : 'text-rose-400'}">
-            ${pos ? '+' : ''}${formatMoney(h.pnlUSD)} (${pos ? '+' : ''}%${h.realUsdPct.toFixed(1)} $)
+            ${pos ? '+' : ''}${formatDisplay(h.pnlD)} (${pos ? '+' : ''}%${h.pnlPct.toFixed(1)})
           </div>
-          ${state.displayCurrency === 'TRY' ? `<div class="text-[10px] mono text-slate-400">TL Nominal: %${h.nominalTryPct.toFixed(1)}</div>` : ''}
+          ${state.displayCurrency !== 'USD' ? `<div class="text-[10px] mono text-slate-400">Dolar bazında: ${h.realUsdPct >= 0 ? '+' : ''}%${h.realUsdPct.toFixed(1)}</div>` : ''}
         </div>
       </button>
     `;
@@ -2170,26 +1975,26 @@ function renderDividendCalendar() {
   const grid = document.getElementById('dividendMonthsGrid');
   if (!grid) return;
   const monthNames = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
-  const monthlyUSD = new Array(12).fill(0);
+  const monthly = new Array(12).fill(0);
 
   const now = new Date();
   const from = localDateStr(new Date(now.getFullYear(), now.getMonth() - 11, 1));
   const until = localDateStr(new Date(now.getFullYear(), now.getMonth() + 1, 0));
   state.transactions.filter(t => t.type === 'DIVIDEND' && t.date >= from && t.date <= until).forEach(t => {
     const m = parseInt(t.date.slice(5, 7), 10) - 1;
-    if (m >= 0 && m < 12) monthlyUSD[m] += t.totalUSD;
+    if (m >= 0 && m < 12) monthly[m] += txAmount(t);
   });
 
-  const totalYearUSD = monthlyUSD.reduce((s, v) => s + v, 0);
-  document.getElementById('annualDivProjText').textContent = `Son 12 Ay: ${formatMoney(totalYearUSD)}`;
+  const totalYear = monthly.reduce((s, v) => s + v, 0);
+  document.getElementById('annualDivProjText').textContent = `Son 12 Ay: ${formatDisplay(totalYear)}`;
 
   grid.innerHTML = monthNames.map((name, i) => {
-    const val = monthlyUSD[i];
+    const val = monthly[i];
     const active = val > 0;
     return `
       <div class="p-1.5 rounded-lg border ${active ? 'bg-amber-500/10 border-amber-500/30 text-amber-300' : 'bg-[#0d1117] border-[#1e2636] text-slate-500'}">
         <div>${name}</div>
-        <div class="font-bold mt-0.5 truncate">${active ? formatMoney(val) : '-'}</div>
+        <div class="font-bold mt-0.5 truncate">${active ? formatDisplay(val) : '-'}</div>
       </div>
     `;
   }).join('');
@@ -2262,16 +2067,15 @@ function openAssetDetailModal(symbol) {
   document.getElementById('detailModalTitle').textContent = symbol;
   document.getElementById('detailModalSub').textContent = item.name;
 
-  const breakEvenUSD = item.qty > 0 ? item.costUSD / item.qty : 0;
-  document.getElementById('detailBreakEven').textContent = formatMoney(breakEvenUSD);
-  document.getElementById('detailDividends').textContent = formatMoney(item.dividendsUSD);
+  document.getElementById('detailBreakEven').textContent = formatDisplay(item.qty > 0 ? item.costD / item.qty : 0);
+  document.getElementById('detailDividends').textContent = formatDisplay(item.dividendsD);
 
-  const liveUSD = (state.pricesUSD[symbol] > 0) ? state.pricesUSD[symbol] : breakEvenUSD;
+  const liveUSD = currentPriceUSD(item);
   // Realized / Unrealized per asset
-  document.getElementById('detailRealized').textContent = formatMoney(item.realizedUSD);
-  document.getElementById('detailRealized').className = `mono ${item.realizedUSD >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-  const assetUnrealized = (item.qty * liveUSD) - item.costUSD;
-  document.getElementById('detailUnrealized').textContent = formatMoney(assetUnrealized);
+  document.getElementById('detailRealized').textContent = formatDisplay(item.realizedD);
+  document.getElementById('detailRealized').className = `mono ${item.realizedD >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+  const assetUnrealized = item.qty * liveUSD * displayRate() - item.costD;
+  document.getElementById('detailUnrealized').textContent = formatDisplay(assetUnrealized);
   document.getElementById('detailUnrealized').className = `mono ${assetUnrealized >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
 
   const change = state.priceChange[symbol];
@@ -2286,7 +2090,10 @@ function openAssetDetailModal(symbol) {
   document.getElementById('detailLiveChange').className = `font-bold mono mt-0.5 ${change == null ? 'text-slate-500' : change >= 0 ? 'change-up' : 'change-down'}`;
 
   document.getElementById('simAddQtyInput').value = '';
-  document.getElementById('simAddPriceInput').value = priceToInput(liveUSD);
+  document.getElementById('simAddPriceInput').value = priceToInput(liveUSD * displayRate());
+  const simSym = { TRY: '₺', USD: '$', EUR: '€' }[state.displayCurrency];
+  document.getElementById('simTitle').textContent = `Kademeli Alım Simülatörü (${simSym})`;
+  document.getElementById('simPriceLabel').textContent = `Alım Fiyatı (${simSym})`;
   updateAveragingSimulator();
 
   // Asset chart
@@ -2303,7 +2110,7 @@ function openAssetDetailModal(symbol) {
   document.getElementById('alertSellInput').value = numToInput(al.sell);
   document.getElementById('detailAlertStatus').textContent = (al.buy || al.sell) ? 'Aktif' : 'Pasif';
 
-  const txs = state.transactions.filter(t => t.symbol === symbol);
+  const txs = newestFirst().filter(t => t.symbol === symbol);
   document.getElementById('detailTxList').innerHTML = txs.map(t => `
     <div class="flex items-center justify-between bg-[#0d1117] px-2.5 py-2 rounded-lg border border-[#1e2636]">
       <div>
@@ -2311,7 +2118,7 @@ function openAssetDetailModal(symbol) {
         ${t.platform ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 ml-1">${esc(t.platform)}</span>` : ''}
         <span class="text-slate-400 mono ml-1.5">${esc(t.date)}</span>
       </div>
-      <div class="mono font-semibold">${t.qty > 0 && !state.privacyMode ? `${numToInput(t.qty)} × $${priceToInput(t.unitUSD)} • ` : ''}${formatMoney(t.totalUSD)}</div>
+      <div class="mono font-semibold">${t.qty > 0 && !state.privacyMode ? `${numToInput(t.qty)} × $${priceToInput(t.unitUSD)} • ` : ''}${formatDisplay(txAmount(t))}</div>
     </div>
   `).join('');
 
@@ -2346,13 +2153,13 @@ function updateAveragingSimulator() {
     return;
   }
 
-  const oldAvg = item.qty > 0 ? item.costUSD / item.qty : 0;
+  const oldAvg = item.qty > 0 ? item.costD / item.qty : 0;
   const newQty = item.qty + addQty;
-  const newCost = item.costUSD + (addQty * addPrice);
+  const newCost = item.costD + (addQty * addPrice);
   const newAvg = newCost / newQty;
   const diffPct = oldAvg > 0 ? ((newAvg - oldAvg) / oldAvg) * 100 : 0;
 
-  resEl.innerHTML = `Eski Ort: <b>$${priceToInput(oldAvg) || '0,00'}</b> → Yeni Ort: <b class="text-emerald-400">$${priceToInput(newAvg)}</b> (${diffPct >= 0 ? '+' : ''}%${diffPct.toFixed(1)})`;
+  resEl.innerHTML = `Eski Ort: <b>${formatDisplay(oldAvg)}</b> → Yeni Ort: <b class="text-emerald-400">${formatDisplay(newAvg)}</b> (${diffPct >= 0 ? '+' : ''}%${diffPct.toFixed(1)})`;
 }
 
 function saveAssetAlerts() {
@@ -2382,11 +2189,15 @@ function toggleTargetEditor() {
 function updateTargetSumPreview() {
   const sum = ['US', 'BIST', 'CRYPTO', 'METAL', 'FOREX'].reduce((acc, k) => acc + (parseFloat(document.getElementById('target-' + k).value) || 0), 0);
   const el = document.getElementById('targetSumPreview');
-  el.textContent = `Toplam: %${sum}`;
-  el.className = sum === 100 ? 'text-[11px] text-emerald-400 mono' : 'text-[11px] text-amber-400 mono';
+  el.textContent = `Toplam: %${numToInput(sum, 2) || '0'}`;
+  el.className = Math.abs(sum - 100) < 0.01 ? 'text-[11px] text-emerald-400 mono' : 'text-[11px] text-amber-400 mono';
 }
 
 function saveTargetWeights() {
+  const vals = CAT_KEYS.map(k => parseFloat(document.getElementById('target-' + k).value) || 0);
+  const sum = vals.reduce((a, b) => a + b, 0);
+  if (vals.some(v => v < 0)) return showToast('Hedef ağırlık eksi olamaz');
+  if (Math.abs(sum - 100) >= 0.01) return showToast(`Hedeflerin toplamı %100 olmalı (şu an %${numToInput(sum, 2) || '0'})`);
   ['US', 'BIST', 'CRYPTO', 'METAL', 'FOREX'].forEach(k => {
     state.targetWeights[k] = parseFloat(document.getElementById('target-' + k).value) || 0;
   });
@@ -2423,11 +2234,16 @@ function populateZPlatforms() {
   if (plats.includes(current)) sel.value = current;
 }
 
+// Yeniden eskiye; aynı günde son eklenen üstte
+function newestFirst() {
+  return orderedTransactions().reverse();
+}
+
 function getFilteredZTransactions() {
   const filterMonth = document.getElementById('zMonthFilter').value;
   const filterTag = document.getElementById('zTagFilter')?.value || 'ALL';
   const filterPlatform = document.getElementById('zPlatformFilter')?.value || 'ALL';
-  let txs = filterMonth === 'ALL' ? state.transactions : state.transactions.filter(t => t.date.startsWith(filterMonth));
+  let txs = filterMonth === 'ALL' ? newestFirst() : newestFirst().filter(t => t.date.startsWith(filterMonth));
   if (filterTag !== 'ALL') txs = txs.filter(t => (t.tags || []).includes(filterTag));
   if (filterPlatform !== 'ALL') txs = txs.filter(t => t.platform === filterPlatform);
   return txs;
@@ -2436,16 +2252,12 @@ function getFilteredZTransactions() {
 function renderZReport() {
   const txs = getFilteredZTransactions();
 
-  let buyUSD = 0, sellUSD = 0, divUSD = 0;
-  txs.forEach(t => {
-    if (t.type === 'BUY') buyUSD += t.totalUSD;
-    else if (t.type === 'SELL') sellUSD += t.totalUSD;
-    else if (t.type === 'DIVIDEND') divUSD += t.totalUSD;
-  });
+  const sums = { BUY: 0, SELL: 0, DIVIDEND: 0 };
+  txs.forEach(t => { sums[t.type] += txAmount(t); });
 
-  document.getElementById('zSummaryNetBuy').textContent = formatMoney(buyUSD);
-  document.getElementById('zSummarySell').textContent = formatMoney(sellUSD);
-  document.getElementById('zSummaryDiv').textContent = formatMoney(divUSD);
+  document.getElementById('zSummaryNetBuy').textContent = formatDisplay(sums.BUY);
+  document.getElementById('zSummarySell').textContent = formatDisplay(sums.SELL);
+  document.getElementById('zSummaryDiv').textContent = formatDisplay(sums.DIVIDEND);
 
   const container = document.getElementById('zReportList');
   if (!txs.length) {
@@ -2479,7 +2291,7 @@ function renderZReport() {
           </div>
         </div>
         <div class="text-right shrink-0">
-          <div class="text-xs font-bold mono">${formatMoney(t.totalUSD)}</div>
+          <div class="text-xs font-bold mono">${formatDisplay(txAmount(t))}</div>
           <span class="text-[10px] text-blue-400">Düzenle</span>
         </div>
       </div>
@@ -2500,10 +2312,14 @@ function openEditTxModal(id) {
   document.getElementById('editTxFeeUSD').value = (tx.feeUSD || 0).toFixed(2).replace('.', ',');
   document.getElementById('editTxTotalUSD').value = (tx.totalUSD || 0).toFixed(2).replace('.', ',');
   document.getElementById('editTxNote').value = tx.note || '';
-  if (document.getElementById('editTxPlatform')) document.getElementById('editTxPlatform').value = tx.platform || '';
+  const platSel = document.getElementById('editTxPlatform');
+  // Listede olmayan kurum (CSV'den gelmiş olabilir) kaydederken silinmesin
+  if (tx.platform && ![...platSel.options].some(o => o.value === tx.platform)) platSel.add(new Option(tx.platform, tx.platform));
+  platSel.value = tx.platform || '';
   if (document.getElementById('editTxTags')) document.getElementById('editTxTags').value = (tx.tags || []).join(', ');
   // Değiştirilmeyen alanlarda yuvarlanmış metin yerine kayıtlı tam değeri koru
   ui.editShown = {};
+  ui.confirmDeleteId = null;
   ['editTxFx', 'editTxQty', 'editTxUnitUSD', 'editTxFeeUSD', 'editTxTotalUSD'].forEach(i => {
     ui.editShown[i] = document.getElementById(i).value;
   });
@@ -2537,8 +2353,11 @@ function saveEditedTransaction() {
   const totalUSD = read('editTxTotalUSD', tx.totalUSD);
   if (!isDiv && (qty <= 0 || unitUSD <= 0)) return showToast('Lütfen geçerli adet ve birim fiyat girin');
   if (totalUSD <= 0) return showToast('Lütfen geçerli bir toplam tutar girin');
+  const date = document.getElementById('editTxDate').value || tx.date;
+  const short = newOversell(state.transactions.map(t => (t === tx ? { ...t, date, qty } : t)), tx.symbol);
+  if (short) return showToast(`Kaydedilmedi: ${short.date} tarihli ${tx.symbol} satışına yeterli adet kalmıyor`);
 
-  tx.date = document.getElementById('editTxDate').value || tx.date;
+  tx.date = date;
   tx.fxAtTrade = read('editTxFx', tx.fxAtTrade) || tx.fxAtTrade;
   tx.qty = qty;
   tx.unitUSD = unitUSD;
@@ -2554,11 +2373,34 @@ function saveEditedTransaction() {
   showToast('İşlem güncellendi');
 }
 
+const csvText = v => `"${String(v || '').replace(/\s*[\r\n]+\s*/g, ' ').replace(/"/g, '""')}"`;
+const csvNumber = (n, dec) => numToInput(Number(n) || 0, dec).replace(',', '.') || '0';
+
+// Tırnak içindeki ayraçları bölmeden CSV satırını ayır
+function splitCsvLine(line) {
+  const bare = line.replace(/"(?:[^"]|"")*"/g, '');
+  const sep = bare.includes(';') ? ';' : bare.includes('\t') ? '\t' : ',';
+  const out = [];
+  let cur = '', quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch !== '"') cur += ch;
+      else if (line[i + 1] === '"') { cur += '"'; i++; }
+      else quoted = false;
+    } else if (ch === '"' && !cur.trim()) { quoted = true; cur = ''; }
+    else if (ch === sep) { out.push(cur.trim()); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
 function exportZReportCSV() {
   if (!state.transactions.length) return showToast('Dışa aktarılacak kayıt yok');
-  const rows = [['Tarih', 'Tur', 'Sembol', 'Kategori', 'Adet', 'Birim_USD', 'Komisyon_USD', 'Toplam_USD', 'Islem_Kuru_TRY', 'Islem_Parasi', 'Not']];
-  state.transactions.forEach(t => {
-    rows.push([t.date, t.type, t.symbol, t.category, t.qty, t.unitUSD >= 1 ? t.unitUSD.toFixed(4) : numToInput(t.unitUSD, 14).replace(',', '.') || '0', (t.feeUSD || 0).toFixed(2), t.totalUSD.toFixed(2), (t.fxAtTrade || state.usdTry).toFixed(2), t.tradeCurrency || 'USD', `"${(t.note || '').replace(/"/g, '""')}"`]);
+  const rows = [['Tarih', 'Tur', 'Sembol', 'Kategori', 'Adet', 'Birim_USD', 'Komisyon_USD', 'Toplam_USD', 'Islem_Kuru_TRY', 'Islem_Parasi', 'Not', 'Kurum', 'Etiketler']];
+  newestFirst().forEach(t => {
+    rows.push([t.date, t.type, t.symbol, t.category, csvNumber(t.qty, 10), csvNumber(t.unitUSD, 14), csvNumber(t.feeUSD, 8), csvNumber(t.totalUSD, 8), csvNumber(t.fxAtTrade || state.usdTry, 6), t.tradeCurrency || 'USD', csvText(t.note), csvText(t.platform), csvText((t.tags || []).join(', '))]);
   });
   const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -2668,14 +2510,13 @@ async function importBulkCSV() {
   // CSV'de tek nokta ondalıktır (540.000 = 540); virgüllü sayılar Türkçe biçimdir
   const csvNum = v => (/^-?\d+(\.\d+)?$/.test(v || '') ? parseFloat(v) : parseLocaleNum(v));
   const rows = [];
-  let skipped = 0;
+  let skipped = 0, ownExport = false;
 
   raw.split(/\r?\n/).filter(l => l.trim()).forEach((line, i) => {
     // Noktalı virgül/sekme varsa virgül ondalık ayracıdır, bölme
-    const sep = line.includes(';') ? ';' : line.includes('\t') ? '\t' : ',';
-    const parts = line.replace(/^\uFEFF/, '').split(sep).map(p => p.trim());
-    if (i === 0 && normalizeTr(parts[0]) === 'tarih') return;
-    const [dateRaw, typeRaw, symRaw, catRaw, qtyRaw, unitRaw, feeRaw, totalRaw, fxRaw, currRaw, noteRaw] = parts;
+    const parts = splitCsvLine(line.replace(/^\uFEFF/, ''));
+    if (i === 0 && normalizeTr(parts[0]) === 'tarih') { ownExport = parts.includes('Islem_Kuru_TRY'); return; }
+    const [dateRaw, typeRaw, symRaw, catRaw, qtyRaw, unitRaw, feeRaw, totalRaw, fxRaw, currRaw, noteRaw, platformRaw, tagsRaw] = parts;
     const tr = (dateRaw || '').match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/);
     const date = tr ? `${tr[3]}-${tr[2].padStart(2, '0')}-${tr[1].padStart(2, '0')}` : dateRaw;
     const type = typeMap[normalizeTr(typeRaw)];
@@ -2703,9 +2544,9 @@ async function importBulkCSV() {
       totalUSD,
       fxAtTrade: csvNum(fxRaw),
       tradeCurrency: ['USD', 'TRY', 'EUR'].includes(currRaw) ? currRaw : 'USD',
-      platform: '',
-      note: (noteRaw || '').replace(/^"|"$/g, '').replace(/""/g, '"') || 'Toplu CSV Aktarımı',
-      tags: []
+      platform: platformRaw || '',
+      note: noteRaw == null ? 'Toplu CSV Aktarımı' : noteRaw,
+      tags: parseTags(tagsRaw)
     });
   });
 
@@ -2729,7 +2570,7 @@ async function importBulkCSV() {
   }
 
   // Dışa aktarılan dosya en yeniden eskiye sıralıdır; aynı gün sırasını koru
-  if (rows[0].date > rows[rows.length - 1].date) rows.reverse();
+  if (ownExport || rows[0].date > rows[rows.length - 1].date) rows.reverse();
   rows.forEach(r => state.transactions.unshift(r));
   saveState();
   renderAll();
@@ -2820,14 +2661,8 @@ function bindEvents() {
     showToast('Yedek akçe bakiyesi güncellendi');
   });
 
-  document.querySelectorAll('.growth-tf-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      ui.growthTf = btn.dataset.growthTf;
-      renderAll();
-    });
-  });
+  bindGrowthEvents();
 
-  document.getElementById('benchmarkSelect').addEventListener('change', renderAll);
   document.getElementById('holdingsSortSelect').addEventListener('change', e => {
     ui.sortBy = e.target.value;
     renderAll();
@@ -3021,7 +2856,15 @@ function bindEvents() {
   document.getElementById('btnSaveEditTx').addEventListener('click', saveEditedTransaction);
   document.getElementById('btnDeleteInEdit').addEventListener('click', () => {
     const id = document.getElementById('editTxId').value;
-    state.transactions = state.transactions.filter(t => t.id !== id);
+    const next = state.transactions.filter(t => t.id !== id);
+    const tx = state.transactions.find(t => t.id === id);
+    const short = tx && newOversell(next, tx.symbol);
+    if (short && ui.confirmDeleteId !== id) {
+      ui.confirmDeleteId = id;
+      return showToast(`${short.date} tarihli ${tx.symbol} satışı karşılıksız kalır. Yine de silmek için tekrar Sil'e dokunun`);
+    }
+    ui.confirmDeleteId = null;
+    state.transactions = next;
     saveState();
     document.getElementById('editTxModal').classList.add('hidden');
     renderAll();

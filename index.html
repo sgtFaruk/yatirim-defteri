@@ -19,7 +19,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <link rel="stylesheet" href="css/app.css?v=32" />
+  <link rel="stylesheet" href="css/app.css?v=33" />
 </head>
 <body class="pb-28 min-h-screen select-none">
 
@@ -236,40 +236,37 @@
         </div>
       </div>
 
-      <!-- PORTFÖY BÜYÜME & GERÇEK BENCHMARK KIYASLAMA GRAFİĞİ -->
-      <div class="card p-4 space-y-2.5">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div>
-            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Büyüme &amp; Benchmark</h2>
-            <div id="benchmarkDeltaBadge" class="text-[10px] text-slate-500 mono mt-0.5">Gerçek tarihsel veri kıyaslaması</div>
-          </div>
-          <select id="benchmarkSelect" class="px-2 py-1 rounded-lg text-[11px] mono">
-            <option value="NONE">Kıyaslama Yok</option>
-            <option value="GOLD">Altın</option>
-            <option value="TUFE">TÜFE</option>
-            <option value="NASDAQ">NASDAQ</option>
-            <option value="SP500">S&amp;P 500</option>
-            <option value="BIST100">BIST 100</option>
-            <option value="BIST30">BIST 30</option>
-            <option value="USD">Dolar</option>
-          </select>
-        </div>
+      <!-- BÜYÜME & KIYASLAMA (hesap ve çizim: js/growth.js) -->
+      <div id="growthCard" class="card p-4">
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-3 text-[10px] text-slate-400 flex-wrap">
-            <span class="flex items-center gap-1 whitespace-nowrap"><span class="w-2 h-2 rounded-full bg-blue-500 shrink-0"></span>Portföy</span>
-            <span class="flex items-center gap-1 whitespace-nowrap"><span class="w-2 h-0.5 bg-slate-500 inline-block shrink-0"></span>Maliyet</span>
-            <span id="benchLegendItem" class="hidden items-center gap-1 whitespace-nowrap"><span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span><span id="benchLegendName">S&amp;P 500</span></span>
-          </div>
-          <div class="flex gap-1">
-            <button type="button" data-growth-tf="1mo" class="growth-tf-btn px-1.5 py-0.5 rounded text-[10px] bg-[#0d1117] border border-[#263042] text-slate-400">1A</button>
-            <button type="button" data-growth-tf="3mo" class="growth-tf-btn px-1.5 py-0.5 rounded text-[10px] bg-[#0d1117] border border-[#263042] text-slate-400">3A</button>
-            <button type="button" data-growth-tf="6mo" class="growth-tf-btn px-1.5 py-0.5 rounded text-[10px] bg-[#0d1117] border border-[#263042] text-slate-400">6A</button>
-            <button type="button" data-growth-tf="1y" class="growth-tf-btn px-1.5 py-0.5 rounded text-[10px] bg-[#0d1117] border border-[#263042] text-slate-400">1Y</button>
-            <button type="button" data-growth-tf="ALL" class="growth-tf-btn px-1.5 py-0.5 rounded text-[10px] bg-blue-600 text-white">Tümü</button>
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Büyüme &amp; Kıyaslama</h2>
+          <div class="flex gap-1" role="group" aria-label="Görünüm">
+            <button type="button" data-growth-mode="RETURN" class="growth-btn growth-mode-btn" aria-pressed="true">Getiri %</button>
+            <button type="button" data-growth-mode="VALUE" class="growth-btn growth-mode-btn" aria-pressed="false">Tutar</button>
           </div>
         </div>
-        <div class="h-44 w-full">
-          <canvas id="growthChart"></canvas>
+        <div id="growthPeriod" class="text-xs text-slate-400 mt-3"></div>
+        <div id="growthHeadline" class="growth-headline">--</div>
+        <div id="growthSummary" class="text-xs text-slate-300 mt-0.5 min-h-[16px]" aria-live="polite"></div>
+        <div id="growthEmpty" class="hidden py-8 px-4 text-center text-xs text-slate-400"></div>
+        <div id="growthBody" class="hidden">
+          <div class="grid grid-cols-5 gap-1.5 mt-3" role="group" aria-label="Dönem">
+            <button type="button" data-growth-tf="1mo" class="growth-btn growth-tf-btn" aria-pressed="false">1A</button>
+            <button type="button" data-growth-tf="3mo" class="growth-btn growth-tf-btn" aria-pressed="false">3A</button>
+            <button type="button" data-growth-tf="6mo" class="growth-btn growth-tf-btn" aria-pressed="false">6A</button>
+            <button type="button" data-growth-tf="1y" class="growth-btn growth-tf-btn" aria-pressed="false">1Y</button>
+            <button type="button" data-growth-tf="ALL" class="growth-btn growth-tf-btn" aria-pressed="true">Tümü</button>
+          </div>
+          <div class="h-52 w-full mt-3">
+            <canvas id="growthChart" role="img"></canvas>
+          </div>
+          <div id="growthBenchChips" class="flex flex-wrap gap-1.5 mt-3" role="group" aria-label="Kıyaslar"></div>
+          <div class="flex items-center justify-between text-[11px] text-slate-400 mt-3 pb-1.5">
+            <span id="growthTableDate"></span>
+            <span id="growthTableHint"></span>
+          </div>
+          <div id="growthTable" class="text-xs"></div>
+          <div id="growthNote" class="text-[11px] text-slate-400 mt-2"></div>
         </div>
       </div>
 
@@ -856,7 +853,7 @@
       <!-- KADEMELİ ALIM (MALİYET DÜŞÜRME) SİMÜLATÖRÜ -->
       <div class="bg-[#0d1117] p-3 rounded-xl border border-[#1e2636] space-y-2 text-xs">
         <div class="flex items-center justify-between">
-          <span class="font-semibold text-emerald-400">Kademeli Alım Simülatörü ($)</span>
+          <span id="simTitle" class="font-semibold text-emerald-400">Kademeli Alım Simülatörü ($)</span>
           <span class="text-[10px] text-slate-400">Canlı fiyattan ek alım</span>
         </div>
         <div class="grid grid-cols-2 gap-2">
@@ -865,7 +862,7 @@
             <input type="text" id="simAddQtyInput" inputmode="decimal" placeholder="Örn: 5" class="w-full px-2.5 py-1.5 rounded-lg mono text-xs" />
           </div>
           <div>
-            <label class="text-[10px] text-slate-400 block mb-1">Alım Fiyatı ($)</label>
+            <label id="simPriceLabel" for="simAddPriceInput" class="text-[10px] text-slate-400 block mb-1">Alım Fiyatı ($)</label>
             <input type="text" id="simAddPriceInput" inputmode="decimal" class="w-full px-2.5 py-1.5 rounded-lg mono text-xs" />
           </div>
         </div>
@@ -1052,10 +1049,11 @@
     </div>
   </nav>
 
-  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+  <div id="toast" class="w-max max-w-[92vw] text-center fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
-<script src="js/providers.js?v=32"></script>
-<script src="js/app.js?v=32"></script>
-<script src="js/quickadd.js?v=32"></script>
+<script src="js/providers.js?v=33"></script>
+<script src="js/app.js?v=33"></script>
+<script src="js/growth.js?v=33"></script>
+<script src="js/quickadd.js?v=33"></script>
 </body>
 </html>

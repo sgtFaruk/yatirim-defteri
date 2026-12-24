@@ -1,5 +1,34 @@
 # Güncellemeler
 
+## v33 — 24 Aralık 2026
+
+### Büyüme ve kıyaslama yenilendi
+- Portföyün geçmiş değeri, her günün gerçek kapanış fiyatı ve kuruyla hesaplanıyor.
+- Getiri, yatırılan ve çekilen paradan ayrıştırılıyor; para eklemek kazanç gibi görünmüyor.
+- 1A, 3A, 6A, 1Y ve Tümü seçimi getiriyi de o döneme göre değiştiriyor.
+- Aynı anda en fazla 3 kıyas seçilebiliyor: Altın, TÜFE, S&P 500, NASDAQ, BIST 100, BIST 30, Dolar.
+- Hangi kıyasın geçildiği ve aradaki puan farkı yazıyor; grafikte gezinince tablo o günü gösteriyor.
+- "Tutar" görünümü, portföy değerini net yatırılan parayla karşılaştırıyor.
+- Geçmiş fiyatlar cihazda saklanıyor ve günde bir kez yenileniyor.
+- Yeni dosya: `js/growth.js`
+
+### Düzeltme
+- Maliyet ve kâr/zarar, seçili para biriminde ve işlem günündeki kurla hesaplanıyor. Üst kart, varlık listesi, en çok kazandıranlar ve varlık detayı aynı hesabı kullanıyor.
+- TL veya euro seçiliyken varlık listesinde dolar bazındaki getiri de ayrıca yazıyor.
+- Rapor, aylık/yıllık özet, temettü takvimi ve varlık işlemleri de işlem günündeki kuru kullanıyor; TL ile yapılan işlem, girilen TL tutarıyla görünüyor.
+- Rapor, PDF ve CSV tarihe göre yeniden eskiye sıralanıyor.
+- İşlem düzenlerken veya geçmişe satış eklerken eldekinden fazla satış engelleniyor. Bir satışı karşılıksız bırakacak silme işlemi ikinci dokunuşta yapılıyor.
+- CSV'ye aracı kurum ve etiketler eklendi; `;` içeren notlar kesilmiyor, tutarlar yuvarlanmıyor. Eski CSV dosyaları da okunuyor.
+- Hedef ağırlıklar yalnızca toplam %100 olduğunda kaydediliyor.
+- Kademeli alım simülatörü seçili para biriminde çalışıyor.
+- Aylık ve yıllık özet tablolarında tutarlar telefonda bölünmüyor.
+- Fiyatı olmayan TEFAS fonları, dolar kuruyla birlikte değer kazanmış görünmüyor; son işlemdeki TL fiyatı kullanılıyor.
+
+### Dikkat
+- Üst karttaki yüzde, eldeki varlıkların maliyetine göre kâr/zarardır. Büyüme bölümündeki getiri ise satılanları da içerir ve para giriş çıkışını ayırır; bu yüzden ikisi aynı olmayabilir.
+- TEFAS fonlarının geçmiş fiyatı bulunmadığı için ara günler tahminidir; grafiğin altında belirtilir.
+- TÜFE çizgisi, son yıllık oranın günlere yayılmasıyla hesaplanır. Endekslere temettü dahil değildir.
+
 ## v32 — 24 Aralık 2026
 
 ### Hesaplama ve kayıt

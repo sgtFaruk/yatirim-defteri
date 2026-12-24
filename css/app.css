@@ -222,6 +222,85 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
 
 .change-up { color: #34d399; }
 .change-down { color: #fb7185; }
+/* Özet tabloları: tutarlar satır ortasından bölünmesin, sığmazsa yana kaysın */
+#monthlyTableWrap,
+#yearlyTable {
+  overflow-x: auto;
+}
+
+#monthlyTableWrap th,
+#monthlyTableWrap td,
+#yearlyTable th,
+#yearlyTable td {
+  white-space: nowrap;
+  padding-left: 6px;
+}
+
+#monthlyTableWrap th:first-child,
+#monthlyTableWrap td:first-child,
+#yearlyTable th:first-child,
+#yearlyTable td:first-child {
+  padding-left: 0;
+}
+
+@media (max-width: 480px) {
+  #monthlyTableWrap table,
+  #yearlyTable table {
+    font-size: 10px;
+    letter-spacing: -0.02em;
+  }
+}
+
+.growth-headline {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.growth-btn {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid #263042;
+  background: #0d1117;
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.growth-btn[aria-pressed="true"] {
+  background: #26334a;
+  border-color: #4a5d7d;
+  color: #ffffff;
+}
+
+.growth-btn:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 1px;
+}
+
+.growth-row {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto minmax(84px, auto);
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid #1e2636;
+}
+
+.growth-row-value {
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+}
+
+.growth-key {
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+}
+
 .chart-wrap { position: relative; height: 220px; width: 100%; }
 
 .tag-chip {
