@@ -206,7 +206,7 @@ function parseReceiptTextLocally(rawText) {
   else if (/\b(satis|satim|satildi|sell|sold)\b/.test(fullNorm) && !/\b(alis|alim|alindi|buy|bought)\b/.test(fullNorm)) type = 'SELL';
 
   // 3. Tarih (YYYY-MM-DD, DD.MM.YYYY, DD/MM/YYYY)
-  let date = new Date().toISOString().split('T')[0];
+  let date = localDateStr();
   const mIso = rawText.match(/\b(20\d{2})[-./](\d{1,2})[-./](\d{1,2})\b/);
   const mTr = rawText.match(/\b(\d{1,2})[-./](\d{1,2})[-./](20\d{2})\b/);
   if (mIso) {
@@ -376,10 +376,10 @@ function fillQaResultCard(parsed, rawText, engine) {
   document.getElementById('qaCategory').value = ['US', 'BIST', 'CRYPTO', 'METAL', 'FOREX'].includes(parsed.category) ? parsed.category : 'US';
   document.getElementById('qaType').value = ['BUY', 'SELL', 'DIVIDEND'].includes(parsed.type) ? parsed.type : 'BUY';
   document.getElementById('qaCurrency').value = ['TRY', 'USD', 'EUR'].includes(parsed.currency) ? parsed.currency : 'TRY';
-  document.getElementById('qaDate').value = parsed.date || new Date().toISOString().split('T')[0];
+  document.getElementById('qaDate').value = parsed.date || localDateStr();
   document.getElementById('qaPlatform').value = parsed.platform || '';
-  document.getElementById('qaQty').value = parsed.qty > 0 ? String(parsed.qty).replace('.', ',') : '';
-  document.getElementById('qaPrice').value = parsed.unitPrice > 0 ? Number(parsed.unitPrice).toFixed(parsed.unitPrice >= 1 ? 2 : 4).replace('.', ',') : '';
+  document.getElementById('qaQty').value = parsed.qty > 0 ? numToInput(Number(parsed.qty), 10) : '';
+  document.getElementById('qaPrice').value = parsed.unitPrice > 0 ? numToInput(Number(parsed.unitPrice), 10) : '';
   document.getElementById('qaFee').value = parsed.fee > 0 ? Number(parsed.fee).toFixed(2).replace('.', ',') : '0,00';
   document.getElementById('qaTotal').value = parsed.total > 0 ? Number(parsed.total).toFixed(2).replace('.', ',') : '';
   document.getElementById('qaNote').value = parsed.note || '';
@@ -437,24 +437,19 @@ function handleQaFile(file) {
 }
 
 async function fetchFxForDate(dateStr) {
-  const today = new Date().toISOString().split('T')[0];
-  if (!dateStr || dateStr >= today) return state.usdTry;
-  try {
-    const r = await fetch(`https://api.frankfurter.app/${dateStr}?from=USD&to=TRY`);
-    if (r.ok) {
-      const d = await r.json();
-      if (d?.rates?.TRY) return d.rates.TRY;
-    }
-  } catch (e) {}
-  return state.usdTry;
+  const live = { usdTry: state.usdTry, eurUsd: state.pricesUSD.EUR || 1.08, found: true };
+  if (!dateStr || dateStr >= localDateStr()) return live;
+  const h = await fetchHistoricalFx(dateStr).catch(() => null);
+  return h ? { usdTry: h.usdTry, eurUsd: h.eurUsd || live.eurUsd, found: true } : { ...live, found: false };
 }
 
+let qaSaving = false;
 async function confirmQaSave() {
   const symbol = document.getElementById('qaSymbol').value.trim().toUpperCase();
   const category = document.getElementById('qaCategory').value;
   const type = document.getElementById('qaType').value;
   const currency = document.getElementById('qaCurrency').value;
-  const date = document.getElementById('qaDate').value || new Date().toISOString().split('T')[0];
+  const date = document.getElementById('qaDate').value || localDateStr();
   const platform = document.getElementById('qaPlatform').value || '';
   const qty = parseLocaleNum(document.getElementById('qaQty').value);
   const unitInput = parseLocaleNum(document.getElementById('qaPrice').value);
@@ -470,12 +465,20 @@ async function confirmQaSave() {
     totalInput = type === 'BUY' ? (qty * unitInput + feeInput) : Math.max(0, qty * unitInput - feeInput);
   }
 
-  const fx = await fetchFxForDate(date);
+  if (type === 'SELL') {
+    const warn = oversellMessage(symbol, date, qty);
+    if (warn) return showToast(warn);
+  }
+  if (qaSaving) return; // kur beklenirken çift dokunuş ikinci kayıt açmasın
+  qaSaving = true;
+  let rates;
+  try { rates = await fetchFxForDate(date); } finally { qaSaving = false; }
+  const fx = rates.usdTry;
   let unitUSD, feeUSD, totalUSD;
   if (currency === 'TRY') {
     unitUSD = unitInput / fx; feeUSD = feeInput / fx; totalUSD = totalInput / fx;
   } else if (currency === 'EUR') {
-    const eurUsd = state.pricesUSD.EUR || 1.08;
+    const eurUsd = rates.eurUsd;
     unitUSD = unitInput * eurUsd; feeUSD = feeInput * eurUsd; totalUSD = totalInput * eurUsd;
   } else {
     unitUSD = unitInput; feeUSD = feeInput; totalUSD = totalInput;
@@ -507,7 +510,7 @@ async function confirmQaSave() {
   clearQaState();
   switchTab('portfolio');
   renderAll();
-  showToast(`${symbol} portföye eklendi!`);
+  showToast(rates.found ? `${symbol} portföye eklendi!` : `${symbol} eklendi — ${date} kuru alınamadı, güncel kur kullanıldı`);
 }
 
 function sendQaToTradeForm() {
@@ -526,6 +529,7 @@ function sendQaToTradeForm() {
   document.getElementById('tradeTotalInput').value = document.getElementById('qaTotal').value;
   document.getElementById('tradeNoteInput').value = document.getElementById('qaNote').value;
   ui.userEditedPrice = true;
+  onTradeDateChange(); // işlem gününün kurunu getir
   switchTab('trade');
   showToast('Veriler İşlem Ekle formuna aktarıldı');
 }

@@ -50,6 +50,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.handle_inflation()
         return super().do_GET()
 
+    def send_json_error(self, status, message):
+        # send_error Türkçe karakterli mesajda (latin-1) çöküp bağlantıyı koparıyordu
+        body = json.dumps({"error": message}, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def handle_inflation(self):
         # TCMB resmi Tüketici Fiyatları (TÜFE) yıllık % değişim sayfası
         url = "https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Istatistikler/Enflasyon+Verileri/Tuketici+Fiyatlari"
@@ -59,7 +68,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 html = resp.read().decode("utf-8", errors="ignore")
             m = re.search(r"(\d{2}-\d{4})\s*</td>\s*<td[^>]*>\s*([0-9.,]+)\s*</td>", html)
             if not m:
-                return self.send_error(502, "TCMB TÜFE verisi ayrıştırılamadı")
+                return self.send_json_error(502, "TCMB TÜFE verisi ayrıştırılamadı")
             period, raw_val = m.group(1), m.group(2).replace(",", ".")
             payload = json.dumps({
                 "annualPct": float(raw_val),
@@ -73,14 +82,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(payload)
         except Exception as e:
-            return self.send_error(502, f"TCMB hatası: {e}")
+            return self.send_json_error(502, f"TCMB hatası: {e}")
 
     def handle_proxy(self):
         query = urllib.parse.urlparse(self.path).query
         target = urllib.parse.parse_qs(query).get("url", [""])[0]
         parsed = urllib.parse.urlparse(target)
         if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:
-            return self.send_error(403, "Bu adres için proxy izni yok")
+            return self.send_json_error(403, "Bu adres için proxy izni yok")
         try:
             req = urllib.request.Request(target, headers={
                 "User-Agent": USER_AGENT,
@@ -93,7 +102,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         except urllib.error.HTTPError as e:
             body, status = e.read(), e.code
         except Exception as e:  # ağ hatası, zaman aşımı vb.
-            return self.send_error(502, f"Proxy hatası: {e}")
+            return self.send_json_error(502, f"Proxy hatası: {e}")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))

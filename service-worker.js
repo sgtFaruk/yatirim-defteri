@@ -1,11 +1,11 @@
-const CACHE_NAME = 'yatirim-defteri-v28';
+const CACHE_NAME = 'yatirim-defteri-v32';
 const ASSETS = [
   './',
   './index.html',
-  './css/app.css?v=28',
-  './js/providers.js?v=28',
-  './js/app.js?v=28',
-  './js/quickadd.js?v=28',
+  './css/app.css?v=32',
+  './js/providers.js?v=32',
+  './js/app.js?v=32',
+  './js/quickadd.js?v=32',
   './manifest.json',
   './icon-512.svg',
   './maskable-icon-512.svg',

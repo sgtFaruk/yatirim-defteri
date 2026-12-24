@@ -112,7 +112,7 @@ const CryptoProviders = {
 
 async function refreshCryptoPrices(symbols) {
   const syms = [...new Set(symbols)].filter(Boolean);
-  if (!syms.length) return;
+  if (!syms.length) return 0;
   state.priceSource = state.priceSource || {};
   const collected = {}; // sym -> [{src, price, change}]
   const add = (src, res) => Object.entries(res || {}).forEach(([s, v]) => (collected[s] = collected[s] || []).push({ src, ...v }));
@@ -144,6 +144,7 @@ async function refreshCryptoPrices(symbols) {
     state.priceSource[s] = used.map(q => q.src).join(' + ');
   });
   if (STABLECOINS.size) syms.filter(s => STABLECOINS.has(s) && !state.pricesUSD[s]).forEach(s => (state.pricesUSD[s] = 1));
+  return Object.keys(collected).length;
 }
 
 /* ---------------- HİSSE / ETF SAĞLAYICILARI ---------------- */
@@ -220,7 +221,7 @@ async function fetchAutoInflation() {
   }
   const wb = await fetchJSONDirect('https://api.worldbank.org/v2/country/TUR/indicator/FP.CPI.TOTL.ZG?format=json&mrv=3', 8000);
   const rows = Array.isArray(wb) ? wb[1] : null;
-  const valid = (rows || []).find(r => r && isFinite(r.value));
+  const valid = (rows || []).find(r => r && r.value != null && isFinite(r.value));
   if (valid) {
     state.inflationAnnualPct = Number(valid.value.toFixed(2));
     state.inflationMeta = { period: valid.date, source: 'World Bank' };
