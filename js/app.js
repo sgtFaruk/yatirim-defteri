@@ -433,8 +433,8 @@ function buildAssetLogoHTML(symbol, category, sizeClass = 'w-9 h-9') {
 
   return `
     <div class="${sizeClass} rounded-xl bg-gradient-to-br ${fallbackGrad} border flex items-center justify-center overflow-hidden relative shrink-0 shadow-sm">
-      <span class="text-[10px] font-bold mono tracking-tight">${initials}</span>
-      ${first ? `<img src="${esc(first)}" data-fallbacks="${esc(rest)}" alt="${cleanSym}"
+      <span class="text-[10px] font-bold mono tracking-tight">${esc(initials)}</span>
+      ${first ? `<img src="${esc(first)}" data-fallbacks="${esc(rest)}" alt="${esc(cleanSym)}"
            class="asset-logo-img w-full h-full object-contain p-0.5 absolute inset-0 transition-opacity duration-150 bg-white opacity-0" />` : ''}
     </div>
   `;
