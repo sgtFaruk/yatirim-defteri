@@ -1,5 +1,12 @@
 # Güncellemeler
 
+## v34 — 25 Aralık 2026
+
+### Düzeltme
+- Ortalama maliyet artık temettüyle düşmüyor. Temettü daha önce hem maliyetten düşülüp hem ayrıca gösterildiği için kâra iki kez ekleniyordu.
+- Varlık detayındaki başabaş fiyatı, temettü düşülmüş maliyeti göstermeye devam ediyor.
+- Reel getiri, satılmış eski varlıkların enflasyonunu eldekilere yüklemiyor; her varlık kendi alış tarihine göre hesaplanıyor.
+
 ## v33 — 24 Aralık 2026
 
 ### Büyüme ve kıyaslama yenilendi

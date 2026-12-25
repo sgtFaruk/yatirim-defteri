@@ -1189,6 +1189,8 @@ function computePortfolioAnalytics() {
   let realizedPnlUSD = 0;
   let totalDividendsUSD = 0;
   const ordered = orderedTransactions();
+  const nowMs = Date.now();
+  const inflation = 1 + (Number(state.inflationAnnualPct) || 0) / 100;
 
   ordered.forEach(tx => {
     if (!map[tx.symbol]) {
@@ -1201,7 +1203,8 @@ function computePortfolioAnalytics() {
         costD: 0,
         dividendsD: 0,
         realizedD: 0,
-        costTRYHistorical: 0,
+        netCostD: 0, // maliyet - temettü: yalnızca başabaş fiyatı için
+        costInflTRY: 0, // bugünün parasıyla TL maliyet
         dividendsUSD: 0,
         realizedUSD: 0,
         dryPowderQty: 0,
@@ -1221,13 +1224,14 @@ function computePortfolioAnalytics() {
       h.qty += tx.qty;
       h.costUSD += tx.totalUSD;
       h.costD += amtD;
-      h.costTRYHistorical += tx.totalUSD * txFx;
+      h.netCostD += amtD;
+      const years = Math.max(0, (nowMs - new Date(tx.date + 'T00:00:00').getTime()) / (365.25 * 86400000));
+      h.costInflTRY += tx.totalUSD * txFx * Math.pow(inflation, years);
       if (isDryTagged) h.dryPowderQty += tx.qty;
       if (plat) h.platforms[plat] = (h.platforms[plat] || 0) + tx.qty;
     } else if (tx.type === 'SELL') {
       if (h.qty > 0) {
         const avgUSD = h.costUSD / h.qty;
-        const avgTRY = h.costTRYHistorical / h.qty;
         const soldQty = Math.min(h.qty, tx.qty);
         const dryRatio = h.qty > 0 ? (h.dryPowderQty / h.qty) : 0;
         const costBasisSold = avgUSD * soldQty;
@@ -1239,11 +1243,13 @@ function computePortfolioAnalytics() {
         h.realizedD += pnlD;
         realizedPnlD += pnlD;
         h.costD -= costSoldD;
+        const keep = 1 - soldQty / h.qty;
+        h.netCostD *= keep;
+        h.costInflTRY *= keep;
         realizedPnlUSD += pnl;
         h.qty -= soldQty;
         h.dryPowderQty = Math.max(0, isDryTagged ? (h.dryPowderQty - soldQty) : (h.dryPowderQty - soldQty * dryRatio));
         h.costUSD -= costBasisSold;
-        h.costTRYHistorical -= avgTRY * soldQty;
         if (plat && h.platforms[plat]) {
           h.platforms[plat] = Math.max(0, h.platforms[plat] - soldQty);
           if (h.platforms[plat] <= 0.000001) delete h.platforms[plat];
@@ -1253,10 +1259,9 @@ function computePortfolioAnalytics() {
       h.dividendsUSD += tx.totalUSD;
       h.dividendsD += amtD;
       totalDividendsD += amtD;
-      h.costD = Math.max(0, h.costD - amtD);
+      // Temettü ayrı gelirdir; ortalama maliyeti düşürmez, yoksa kâra iki kez sayılır
+      h.netCostD = Math.max(0, h.netCostD - amtD);
       totalDividendsUSD += tx.totalUSD;
-      h.costUSD = Math.max(0, h.costUSD - tx.totalUSD);
-      h.costTRYHistorical = Math.max(0, h.costTRYHistorical - tx.totalUSD * txFx);
     }
   });
 
@@ -1353,23 +1358,9 @@ function renderAll() {
   const realEl = document.getElementById('realReturnText');
   if (realEl) {
     if (totalCostUSD > 0 && ordered.length) {
-      const nowMs = Date.now();
-      let inflAdjCostTRY = 0;
-      let rawCostTRY = 0;
-      ordered.forEach(tx => {
-        if (tx.type === 'BUY') {
-          const txTry = tx.totalUSD * (tx.fxAtTrade || state.usdTry);
-          const yrs = Math.max(0, (nowMs - new Date(tx.date + 'T00:00:00').getTime()) / (365.25 * 86400000));
-          inflAdjCostTRY += txTry * Math.pow(1 + infPct / 100, yrs);
-          rawCostTRY += txTry;
-        }
-      });
-      const currentValTRY = totalValUSD * state.usdTry;
-      // Satışlar sonrası kalan maliyeti oranla
-      const remainingCostTRY = holdings.reduce((s, h) => s + h.costTRYHistorical, 0);
-      const activeScale = rawCostTRY > 0 ? Math.min(1, remainingCostTRY / rawCostTRY) : 1;
-      const effBaseTRY = inflAdjCostTRY * activeScale;
-      const realPct = effBaseTRY > 0 ? ((currentValTRY - effBaseTRY) / effBaseTRY) * 100 : 0;
+      // Eldeki her varlığın kalan maliyeti, alındığı günden bugüne enflasyonla büyütülür
+      const effBaseTRY = holdings.reduce((s, h) => s + h.costInflTRY, 0);
+      const realPct = effBaseTRY > 0 ? ((totalValUSD * state.usdTry - effBaseTRY) / effBaseTRY) * 100 : 0;
       realEl.textContent = `${realPct >= 0 ? '+' : ''}%${realPct.toFixed(1)}`;
       realEl.className = realPct >= 0 ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold';
     } else {
@@ -2067,7 +2058,7 @@ function openAssetDetailModal(symbol) {
   document.getElementById('detailModalTitle').textContent = symbol;
   document.getElementById('detailModalSub').textContent = item.name;
 
-  document.getElementById('detailBreakEven').textContent = formatDisplay(item.qty > 0 ? item.costD / item.qty : 0);
+  document.getElementById('detailBreakEven').textContent = formatDisplay(item.qty > 0 ? item.netCostD / item.qty : 0);
   document.getElementById('detailDividends').textContent = formatDisplay(item.dividendsD);
 
   const liveUSD = currentPriceUSD(item);
