@@ -1,5 +1,15 @@
 # Güncellemeler
 
+## v35 — 25 Aralık 2026
+
+### Kolay Ekle
+- Ekran görüntüsünü yorumlayan bölüm yeniden yazıldı: "12 Ağustos 2026" gibi yazılı tarihler, etiketi üstte duran düzenler, döviz ve fon işlemleri, komisyon + BSMV satırları, katalogda olmayan BIST hisseleri okunuyor.
+- Adında "Dividend" geçen fonlar (ör. SCHD) artık temettü sanılmıyor; valör/takas tarihi işlem tarihi yerine yazılmıyor.
+- Görsel iki farklı ayarla okunup karşılaştırılıyor. Adet × fiyat ± komisyon = toplam hesabı ve o günün piyasa fiyatı kontrol ediliyor; şüpheli alanlar sarı işaretleniyor.
+- Mükerrer, toplamı tutmayan, ileri tarihli veya fiyatı piyasadan çok farklı kayıtlar ikinci dokunuş istiyor.
+- Kapatılan Gemini modeli yenisiyle değiştirildi, yedek model eklendi; yapay zekânın cevabı da aynı kontrollerden geçiyor.
+- Okuma motoru indirilemezse internet gelince sayfa yenilenmeden tekrar denenebiliyor; uzun görüntüler artık ezilmiyor.
+
 ## v34 — 25 Aralık 2026
 
 ### Düzeltme
