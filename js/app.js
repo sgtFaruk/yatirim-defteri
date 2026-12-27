@@ -181,7 +181,71 @@ const STALE_DEFAULT_PRICES = {
   GAU: 92.50, XAU: 2880.00, XAG: 1.05, XPT: 980.00, XPD: 960.00
 };
 
+// Bozuk veya elle değiştirilmiş kayıt uygulamayı açılmaz hâle getirmesin: her alan beklenen türe çevrilir
+const isPlainObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+const isRealDate = d => /^(19[7-9]\d|2\d{3})-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
+const cleanMap = (m, fn) => Object.fromEntries(Object.entries(isPlainObj(m) ? m : {}).map(([k, v]) => [k, fn(v)]).filter(([, v]) => v != null));
+const posNum = v => (Number(v) > 0 && isFinite(v) ? Number(v) : null);
+const finiteNum = v => (v != null && v !== '' && isFinite(v) ? Number(v) : null);
+const textOnly = v => (typeof v === 'string' && v ? v : null);
+const CURRS = ['TRY', 'USD', 'EUR'];
+
+function cleanTransactions(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : [])
+    .filter(t => isPlainObj(t) && t.symbol && isRealDate(t.date) && TYPE_LABELS[t.type])
+    .map((t, i) => {
+      let id = String(t.id || `${Date.now()}-${i}`);
+      while (seen.has(id)) id += `-${i}`; // aynı kimlik iki işlemi birden siler
+      seen.add(id);
+      const symbol = String(t.symbol);
+      return {
+        ...t, id, symbol,
+        name: String(t.name || symbol),
+        category: CAT_KEYS.includes(t.category) ? t.category : symbol.endsWith('.IS') ? 'BIST' : 'US',
+        qty: posNum(t.qty) || 0,
+        unitUSD: posNum(t.unitUSD) || 0,
+        feeUSD: finiteNum(t.feeUSD) || 0,
+        totalUSD: finiteNum(t.totalUSD) || 0,
+        fxAtTrade: posNum(t.fxAtTrade) || 0,
+        tradeCurrency: CURRS.includes(t.tradeCurrency) ? t.tradeCurrency : 'USD',
+        platform: String(t.platform || ''),
+        note: String(t.note || ''),
+        tags: Array.isArray(t.tags) ? t.tags.filter(textOnly) : parseTags(t.tags)
+      };
+    });
+}
+
+function sanitizeState(prev) {
+  const s = state;
+  s.transactions = cleanTransactions(s.transactions);
+  if (!CURRS.includes(s.displayCurrency)) s.displayCurrency = 'TRY';
+  s.privacyMode = s.privacyMode === true;
+  s.usdTry = posNum(s.usdTry) || prev.usdTry;
+  s.eurTry = posNum(s.eurTry) || prev.eurTry;
+  s.pricesUSD = { USD: 1, EUR: prev.pricesUSD.EUR || 1.08, ...cleanMap(s.pricesUSD, posNum) };
+  s.priceChange = cleanMap(s.priceChange, finiteNum);
+  ['priceSource', 'cryptoIds', 'assetLogos'].forEach(k => { s[k] = cleanMap(s[k], textOnly); });
+  s.manualPrices = cleanMap(s.manualPrices, m => (isPlainObj(m) && posNum(m.val) && CURRS.includes(m.curr) ? { val: Number(m.val), curr: m.curr } : null));
+  s.alerts = cleanMap(s.alerts, a => (isPlainObj(a) ? { buy: posNum(a.buy), sell: posNum(a.sell) } : null));
+  s.dryPowder = { USD: 0, TRY: 0, EUR: 0, ...cleanMap(s.dryPowder, finiteNum) };
+  s.targetWeights = cleanMap(s.targetWeights, finiteNum);
+  s.inflationAnnualPct = finiteNum(s.inflationAnnualPct) ?? prev.inflationAnnualPct;
+  if (!isPlainObj(s.inflationMeta)) s.inflationMeta = prev.inflationMeta;
+  s.goal = {
+    title: String(s.goal.title || 'Portföy Hedefi'),
+    amount: posNum(s.goal.amount) || 1000000,
+    currency: CURRS.includes(s.goal.currency) ? s.goal.currency : 'TRY'
+  };
+  s.dcaTemplates = (Array.isArray(s.dcaTemplates) ? s.dcaTemplates : [])
+    .filter(d => isPlainObj(d) && d.symbol && posNum(d.amount))
+    .map(d => ({ ...d, symbol: String(d.symbol), name: String(d.name || d.symbol), amount: Number(d.amount), currency: CURRS.includes(d.currency) ? d.currency : 'USD' }));
+  if (!isRealDate(s.lastBackupDate)) s.lastBackupDate = null;
+}
+
 function mergeSavedState(parsed) {
+  if (!isPlainObj(parsed)) throw new Error('Geçersiz kayıt');
+  const prev = state;
   const cleanedPrices = { ...state.pricesUSD, ...(parsed.pricesUSD || {}) };
   Object.entries(STALE_DEFAULT_PRICES).forEach(([sym, staleVal]) => {
     if (cleanedPrices[sym] === staleVal) delete cleanedPrices[sym];
@@ -203,17 +267,66 @@ function mergeSavedState(parsed) {
     goal: { ...state.goal, ...(parsed.goal || {}) },
     dcaTemplates: parsed.dcaTemplates || state.dcaTemplates
   };
+  sanitizeState(prev);
 }
 
+const BROKEN_COPY_KEY = 'yatirim_defteri_bozuk_kopya';
+let _lastRaw = null; // bu sekmenin bildiği son kayıt; farklıysa başka sekme yazmıştır
+
 function loadState() {
+  let raw = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('portfoy_pro_v6');
-    if (raw) mergeSavedState(JSON.parse(raw));
+    raw = localStorage.getItem(STORAGE_KEY);
+    _lastRaw = raw;
+    raw = raw || localStorage.getItem('portfoy_pro_v6');
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    mergeSavedState(parsed);
+    if (state.transactions.length < (parsed.transactions?.length || 0)) keepBrokenCopy(raw);
+  } catch (e) {
+    console.warn('Kayıt okunamadı:', e);
+    if (raw) keepBrokenCopy(raw);
+  }
+}
+
+// Okunamayan kaydın üzerine yazılmadan önce aslı saklanır
+function keepBrokenCopy(raw) {
+  try {
+    if (!localStorage.getItem(BROKEN_COPY_KEY)) localStorage.setItem(BROKEN_COPY_KEY, raw);
+    setTimeout(() => showToast('Kayıtların bir kısmı okunamadı, bir kopyası saklandı'), 2500);
   } catch (e) {}
 }
 
+let _saveWarned = false;
 function saveState() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  try {
+    const raw = JSON.stringify(state);
+    localStorage.setItem(STORAGE_KEY, raw);
+    _lastRaw = raw;
+    _saveWarned = false;
+    return true;
+  } catch (e) {
+    console.warn('Kayıt hatası:', e);
+    if (!_saveWarned) setTimeout(() => showToast('Kaydedilemedi: cihazda yer kalmamış olabilir. Hemen yedek al'), 100);
+    _saveWarned = true;
+    return false;
+  }
+}
+
+// Uygulama başka bir sekmede de açıksa oradaki yeni kaydı al; eski kayıtla üzerine yazma
+function adoptOtherTabState() {
+  let raw;
+  try { raw = localStorage.getItem(STORAGE_KEY); } catch (e) { return false; }
+  if (raw === _lastRaw) return false;
+  if (raw == null) { // kayıtlar başka sekmede sıfırlandı
+    location.reload();
+    return true;
+  }
+  try { mergeSavedState(JSON.parse(raw)); } catch (e) { return false; }
+  _lastRaw = raw;
+  paintCurrencyButtons();
+  renderDcaTemplates();
+  return true;
 }
 
 /* ================= FORMATLAMA & GİZLİLİK ================= */
@@ -360,6 +473,9 @@ const TEFAS_DOMAINS = {
 
 const FOREX_COUNTRY = { USD: 'us', EUR: 'eu', GBP: 'gb', CHF: 'ch', JPY: 'jp', TRY: 'tr', CAD: 'ca', AUD: 'au' };
 
+// Çalışan logo adresi hatırlanır; her yenilemede baştan denenmez ve ekranda yanıp sönmez ('' = logo yok)
+const logoMemo = new Map();
+
 function buildAssetLogoHTML(symbol, category, sizeClass = 'w-9 h-9') {
   const sym = esc((symbol || '?').toUpperCase());
   const cleanSym = sym.replace('.IS', '');
@@ -386,10 +502,11 @@ function buildAssetLogoHTML(symbol, category, sizeClass = 'w-9 h-9') {
   if (category === 'FOREX') {
     const cc = FOREX_COUNTRY[cleanSym];
     const flagUrl = cc ? `https://flagcdn.com/w80/${cc}.png` : '';
+    const seen = logoMemo.get(`FOREX:${cleanSym}`);
     return `
       <div class="${sizeClass} rounded-xl bg-[#1a2233] border border-[#2c3852] flex items-center justify-center overflow-hidden relative shrink-0 shadow-sm">
         <span class="text-[10px] font-bold text-emerald-300 mono">${initials.slice(0, 3)}</span>
-        ${flagUrl ? `<img src="${flagUrl}" alt="${cleanSym}" class="asset-logo-img w-full h-full object-cover absolute inset-0 transition-opacity duration-150 opacity-0" />` : ''}
+        ${flagUrl && seen !== '' ? `<img src="${flagUrl}" data-logo-key="FOREX:${cleanSym}" alt="${cleanSym}" class="asset-logo-img w-full h-full object-cover absolute inset-0 transition-opacity duration-150 ${seen ? '' : 'opacity-0'}" />` : ''}
       </div>
     `;
   }
@@ -428,23 +545,28 @@ function buildAssetLogoHTML(symbol, category, sizeClass = 'w-9 h-9') {
       ? (sym.endsWith('.IS') ? 'from-rose-500/25 to-red-700/25 border-rose-400/40 text-rose-200' : 'from-fuchsia-500/25 to-purple-600/25 border-fuchsia-400/40 text-fuchsia-200')
       : 'from-blue-600/30 to-cyan-700/30 border-blue-400/40 text-blue-200';
 
-  const first = urls[0] || '';
-  const rest = urls.slice(1).join('|');
+  const logoKey = `${category}:${sym}`;
+  const known = logoMemo.get(logoKey);
+  const first = known ?? (urls[0] || '');
+  const rest = known ? '' : urls.slice(1).join('|');
 
   return `
     <div class="${sizeClass} rounded-xl bg-gradient-to-br ${fallbackGrad} border flex items-center justify-center overflow-hidden relative shrink-0 shadow-sm">
       <span class="text-[10px] font-bold mono tracking-tight">${esc(initials)}</span>
-      ${first ? `<img src="${esc(first)}" data-fallbacks="${esc(rest)}" alt="${esc(cleanSym)}"
-           class="asset-logo-img w-full h-full object-contain p-0.5 absolute inset-0 transition-opacity duration-150 bg-white opacity-0" />` : ''}
+      ${first ? `<img src="${esc(first)}" data-fallbacks="${esc(rest)}" data-logo-key="${esc(logoKey)}" alt="${esc(cleanSym)}"
+           class="asset-logo-img w-full h-full object-contain p-0.5 absolute inset-0 transition-opacity duration-150 bg-white ${known ? '' : 'opacity-0'}" />` : ''}
     </div>
   `;
 }
 
 function attachLogoListeners(root = document) {
   root.querySelectorAll('.asset-logo-img').forEach(img => {
+    const key = img.dataset.logoKey;
     img.onload = () => {
-      if (img.naturalWidth > 4 && img.naturalHeight > 4) img.style.opacity = '1';
-      else img.onerror();
+      if (img.naturalWidth > 4 && img.naturalHeight > 4) {
+        img.style.opacity = '1';
+        if (key) logoMemo.set(key, img.getAttribute('src'));
+      } else img.onerror();
     };
     img.onerror = () => {
       const list = (img.getAttribute('data-fallbacks') || '').split('|').filter(Boolean);
@@ -453,6 +575,10 @@ function attachLogoListeners(root = document) {
         img.setAttribute('data-fallbacks', list.join('|'));
         img.src = next;
       } else {
+        if (key) {
+          if (navigator.onLine === false || logoMemo.get(key)) logoMemo.delete(key); // bağlantı sorunu olabilir, sonra yeniden dene
+          else logoMemo.set(key, '');
+        }
         img.remove();
       }
     };
@@ -513,23 +639,47 @@ function applyManualPrices() {
 const METAL_YAHOO = { GAU: 'GC=F', XAU: 'GC=F', XAG: 'SI=F', XPT: 'PL=F', XPD: 'PA=F' };
 
 let _refreshPromise = null;
+let _refreshSilent = true;
 let _lastRefreshAt = 0;
+let _fxAt = 0, _inflationAt = 0; // kur günde bir, TÜFE ayda bir değişir; her 30 sn'de sorulmaz
+const FX_EVERY_MS = 10 * 60000, INFLATION_EVERY_MS = 6 * 3600000;
+
+// silent: bildirim göstermez. light: yalnızca eldeki ve seçili varlıkları sorar (30 sn'lik otomatik yenileme)
 function refreshAllPrices(opts = {}) {
-  const silent = !!(opts && opts.silent);
-  if (!_refreshPromise) _refreshPromise = doRefreshAllPrices(silent).finally(() => { _refreshPromise = null; });
+  const silent = !!opts.silent;
+  if (_refreshPromise) {
+    if (!silent) _refreshSilent = false; // kullanıcı elle yeniledi, süren yenileme sonucu bildirsin
+    return _refreshPromise;
+  }
+  _refreshSilent = silent;
+  _refreshPromise = doRefreshAllPrices(!!opts.light).finally(() => { _refreshPromise = null; });
   return _refreshPromise;
 }
 
-async function doRefreshAllPrices(silent = false) {
+function markPricesUpdated(ok) {
+  const el = document.getElementById('lastUpdateText');
+  if (ok) _lastRefreshAt = Date.now();
+  if (!_lastRefreshAt) { el.textContent = 'Fiyat alınamadı'; return; }
+  const time = new Date(_lastRefreshAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  el.textContent = `${ok ? 'Canlı' : 'Son'} • ${time}`;
+}
+
+async function doRefreshAllPrices(light = false) {
+  if (adoptOtherTabState()) renderAll();
+  rollTradeDate();
   const icon = document.getElementById('refreshIcon');
   if (icon) icon.classList.add('animate-spin');
 
   try {
     // Kur servisi çökse bile diğer fiyatlar güncellenmeye devam etsin
     let anyOk = false;
-    const fxData = await fetchJSONDirect('https://open.er-api.com/v6/latest/USD', 8000);
-    if (fxData?.rates?.TRY) {
+    const held = new Set(computePortfolioAnalytics().holdings.map(h => h.symbol));
+    const wanted = t => !light || held.has(t.symbol);
+    const fxDue = !light || Date.now() - _fxAt > FX_EVERY_MS;
+    const fxData = fxDue ? await fetchJSONDirect('https://open.er-api.com/v6/latest/USD', 8000) : null;
+    if (posNum(fxData?.rates?.TRY)) {
       anyOk = true;
+      _fxAt = Date.now();
       ui.fxRates = fxData.rates;
       state.usdTry = fxData.rates.TRY;
       if (fxData.rates.EUR) {
@@ -543,15 +693,16 @@ async function doRefreshAllPrices(silent = false) {
     }
 
     // Kripto: Binance + OKX + CoinGecko (+ yedekler) — providers.js
-    const cryptoSyms = new Set(DEFAULT_CRYPTO);
-    state.transactions.forEach(t => { if (t.category === 'CRYPTO') cryptoSyms.add(t.symbol); });
+    const cryptoSyms = new Set(light ? [] : DEFAULT_CRYPTO);
+    state.transactions.forEach(t => { if (t.category === 'CRYPTO' && wanted(t)) cryptoSyms.add(t.symbol); });
     if (ui.selectedAsset.category === 'CRYPTO') cryptoSyms.add(ui.selectedAsset.symbol);
     const cryptoTask = refreshCryptoPrices([...cryptoSyms]).then(n => { if (n) anyOk = true; }).catch(e => console.warn('Kripto', e));
-    const infTask = typeof fetchAutoInflation === 'function' ? fetchAutoInflation().catch(() => null) : Promise.resolve();
+    const infTask = !light || Date.now() - _inflationAt > INFLATION_EVERY_MS
+      ? fetchAutoInflation().then(v => { if (v) _inflationAt = Date.now(); }).catch(() => null) : null;
 
-    const symbolsToFetch = new Set(['VOO', 'QQQM', 'NVDA', 'THYAO.IS', 'GC=F', 'SI=F']);
+    const symbolsToFetch = new Set(light ? [] : ['VOO', 'QQQM', 'NVDA', 'THYAO.IS', 'GC=F', 'SI=F']);
     const isLiveStock = (sym, cat) => cat === 'US' || (cat === 'BIST' && sym.endsWith('.IS'));
-    state.transactions.forEach(t => {
+    state.transactions.filter(wanted).forEach(t => {
       if (isLiveStock(t.symbol, t.category)) symbolsToFetch.add(t.symbol);
       else if (t.category === 'METAL' && METAL_YAHOO[t.symbol]) symbolsToFetch.add(METAL_YAHOO[t.symbol]);
     });
@@ -568,21 +719,27 @@ async function doRefreshAllPrices(silent = false) {
     }
     await Promise.all([cryptoTask, infTask]);
 
+    adoptOtherTabState(); // istekler sürerken başka sekmede işlem eklenmiş olabilir
     saveState();
     renderAll();
     syncTradePriceWithLive(!ui.userEditedPrice);
-    if (!anyOk) {
-      if (!silent) showToast('Fiyatlar alınamadı — internet bağlantınızı kontrol edin');
-      return;
-    }
-    _lastRefreshAt = Date.now();
-    document.getElementById('lastUpdateText').textContent = 'Canlı • ' + new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    if (!silent) showToast('Fiyatlar güncellendi');
+    const asked = fxDue || list.length || cryptoSyms.size;
+    if (asked) markPricesUpdated(anyOk);
+    if (!_refreshSilent) showToast(anyOk ? 'Fiyatlar güncellendi' : 'Fiyatlar alınamadı — internet bağlantınızı kontrol edin');
   } catch (e) {
     console.warn(e);
   } finally {
     if (icon) icon.classList.remove('animate-spin');
   }
+}
+
+// Uygulama gece açık kaldıysa formdaki otomatik tarih yeni güne geçsin; elle seçilen tarihe dokunma
+function rollTradeDate() {
+  const el = document.getElementById('tradeDateInput');
+  const today = localDateStr();
+  if (!ui.autoTradeDate || ui.autoTradeDate === today || el.value !== ui.autoTradeDate) return;
+  ui.autoTradeDate = today;
+  el.value = today;
 }
 
 // İşlem tarihi bugünse "İşlem Günü Kur" alanını canlı kurla eşitle
@@ -715,6 +872,7 @@ async function fetchHistoricalClose(sym, cat, dateStr) {
 async function onTradeDateChange() {
   const dateStr = document.getElementById('tradeDateInput').value;
   if (!dateStr) return;
+  ui.autoTradeDate = dateStr === localDateStr() ? dateStr : null;
   const tag = document.getElementById('histStatusTag');
   const seq = ui.histSeq = (ui.histSeq || 0) + 1;
   const { symbol, category } = ui.selectedAsset;
@@ -1052,6 +1210,12 @@ function parseTags(str) {
   return [...new Set(String(str || '').split(',').map(s => s.trim().replace(/^#+/, '').toLowerCase()).filter(Boolean))];
 }
 
+// Yanlış yazılan yıl (0026) veya ileri tarih getiri hesabını bozar
+function tradeDateError(date) {
+  if (!isRealDate(date)) return 'İşlem tarihi geçersiz, yılı kontrol et';
+  return date > localDateStr() ? 'İleri tarihli işlem eklenemez' : '';
+}
+
 function submitTrade() {
   const date = document.getElementById('tradeDateInput').value || localDateStr();
   const fx = parseLocaleNum(document.getElementById('tradeFxInput').value) || state.usdTry;
@@ -1072,6 +1236,8 @@ function submitTrade() {
     showToast('Lütfen temettü tutarını girin');
     return;
   }
+  const badDate = tradeDateError(date);
+  if (badDate) return showToast(badDate);
   if (ui.tradeType === 'SELL') {
     const warn = oversellMessage(ui.selectedAsset.symbol, date, qty);
     if (warn) return showToast(warn);
@@ -1125,7 +1291,7 @@ function submitTrade() {
     tags
   });
 
-  saveState();
+  const saved = saveState();
   document.getElementById('tradeQtyInput').value = '';
   document.getElementById('tradeFeeInput').value = '';
   document.getElementById('tradeTotalInput').value = '';
@@ -1134,7 +1300,7 @@ function submitTrade() {
   ui.userEditedPrice = false;
   ui.userEditedFx = false;
   ui.totalDriven = false;
-  showToast('İşlem Z-Raporuna işlendi');
+  if (saved) showToast('İşlem Z-Raporuna işlendi');
   switchTab('portfolio');
   renderAll();
 }
@@ -1245,8 +1411,14 @@ function computePortfolioAnalytics() {
         h.costUSD -= costBasisSold;
         if (plat && h.platforms[plat]) {
           h.platforms[plat] = Math.max(0, h.platforms[plat] - soldQty);
-          if (h.platforms[plat] <= 0.000001) delete h.platforms[plat];
         }
+        // Kurum yazılmadan satıldıysa kurumlardaki toplam eldeki adedi aşmasın
+        const placed = Object.values(h.platforms).reduce((s, q) => s + q, 0);
+        const fit = placed > h.qty ? Math.max(0, h.qty) / placed : 1;
+        Object.keys(h.platforms).forEach(p => {
+          h.platforms[p] *= fit;
+          if (h.platforms[p] <= 0.000001) delete h.platforms[p];
+        });
       }
     } else if (tx.type === 'DIVIDEND') {
       h.dividendsUSD += tx.totalUSD;
@@ -1411,7 +1583,7 @@ function renderAll() {
         const vUSD = q * h.liveUSD;
         return `
           <div class="flex items-center justify-between gap-2 text-slate-300">
-            <span class="truncate"><b class="text-white">${esc(h.symbol)}</b> <span class="text-slate-500 mono">${q.toLocaleString('tr-TR', { maximumFractionDigits: 4 })} ad</span></span>
+            <span class="truncate"><b class="text-white">${esc(h.symbol)}</b> <span class="text-slate-500 mono">${state.privacyMode ? '•••' : q.toLocaleString('tr-TR', { maximumFractionDigits: 4 })} ad</span></span>
             <span class="mono font-semibold text-emerald-300 shrink-0">${formatMoney(vUSD)}</span>
           </div>
         `;
@@ -1779,6 +1951,9 @@ function renderAllocation(catTotals, totalValUSD, holdings = []) {
   const canvas = document.getElementById('allocationChart');
   if (canvas && typeof Chart !== 'undefined') {
     if (ui.allocChart) ui.allocChart.destroy();
+    const shape = `${mode}|${hasData ? slices.map(s => s.key).join() : ''}`;
+    const sameShape = ui.allocShape === shape;
+    ui.allocShape = shape;
     const datasets = [{
       data: hasData ? slices.map(s => s.valUSD) : [1],
       backgroundColor: hasData ? slices.map(s => s.color) : ['#1e2636'],
@@ -1800,7 +1975,7 @@ function renderAllocation(catTotals, totalValUSD, holdings = []) {
         cutout: '62%',
         responsive: true,
         maintainAspectRatio: false,
-        animation: { animateRotate: true, duration: 600 },
+        animation: sameShape ? false : { animateRotate: true, duration: 600 }, // otomatik yenilemede baştan dönmesin
         layout: { padding: 8 },
         plugins: { legend: { display: false }, tooltip: { enabled: false } },
         onHover: (evt, els) => {
@@ -1909,7 +2084,7 @@ function renderHoldingsList(holdings, totalValUSD) {
   if (ui.platformFilter && ui.platformFilter !== 'ALL') {
     filtered = filtered.filter(h => {
       const plats = Object.keys(h.platforms || {});
-      if (ui.platformFilter === 'Belirtilmedi') return plats.length === 0;
+      if (ui.platformFilter === 'Belirtilmedi') return h.qty - Object.values(h.platforms || {}).reduce((s, q) => s + q, 0) > 0.000001;
       return plats.includes(ui.platformFilter);
     });
   }
@@ -2221,11 +2396,18 @@ function saveTargetWeights() {
 }
 
 /* ================= Z-RAPORU, İŞLEM DÜZENLEME & CSV ================= */
+// Aynı seçenekleri yeniden yazmak telefonda açık menüyü kapatır
+function setOptions(sel, html) {
+  if (sel._optionsHTML === html) return;
+  sel._optionsHTML = html;
+  sel.innerHTML = html;
+}
+
 function populateZMonths() {
   const sel = document.getElementById('zMonthFilter');
   const current = sel.value;
   const months = [...new Set(state.transactions.map(t => t.date.slice(0, 7)))].sort().reverse();
-  sel.innerHTML = '<option value="ALL">Tüm Aylar</option>' + months.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+  setOptions(sel, '<option value="ALL">Tüm Aylar</option>' + months.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join(''));
   if (months.includes(current)) sel.value = current;
 }
 
@@ -2234,7 +2416,7 @@ function populateZTags() {
   if (!sel) return;
   const current = sel.value;
   const tags = [...new Set(state.transactions.flatMap(t => t.tags || []))].sort();
-  sel.innerHTML = '<option value="ALL">Tüm Etiketler</option>' + tags.map(tg => `<option value="${esc(tg)}">#${esc(tg)}</option>`).join('');
+  setOptions(sel, '<option value="ALL">Tüm Etiketler</option>' + tags.map(tg => `<option value="${esc(tg)}">#${esc(tg)}</option>`).join(''));
   if (tags.includes(current)) sel.value = current;
 }
 
@@ -2243,7 +2425,7 @@ function populateZPlatforms() {
   if (!sel) return;
   const current = sel.value;
   const plats = [...new Set(state.transactions.map(t => t.platform).filter(Boolean))].sort();
-  sel.innerHTML = '<option value="ALL">Tüm Kurumlar</option>' + plats.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+  setOptions(sel, '<option value="ALL">Tüm Kurumlar</option>' + plats.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join(''));
   if (plats.includes(current)) sel.value = current;
 }
 
@@ -2367,6 +2549,8 @@ function saveEditedTransaction() {
   if (!isDiv && (qty <= 0 || unitUSD <= 0)) return showToast('Lütfen geçerli adet ve birim fiyat girin');
   if (totalUSD <= 0) return showToast('Lütfen geçerli bir toplam tutar girin');
   const date = document.getElementById('editTxDate').value || tx.date;
+  const badDate = date !== tx.date && tradeDateError(date);
+  if (badDate) return showToast(badDate);
   const short = newOversell(state.transactions.map(t => (t === tx ? { ...t, date, qty } : t)), tx.symbol);
   if (short) return showToast(`Kaydedilmedi: ${short.date} tarihli ${tx.symbol} satışına yeterli adet kalmıyor`);
 
@@ -2563,16 +2747,21 @@ async function downloadBackupJSON() {
 // Yedeği uygular; dosya geçerli bir portföy yedeği değilse kayıtlara dokunmadan false döner
 function applyBackup(imported) {
   if (!imported || !Array.isArray(imported.transactions)) return false;
-  const n = v => (isFinite(Number(v)) ? Number(v) : 0);
-  imported.transactions = imported.transactions
-    .filter(t => t && t.symbol && /^\d{4}-\d{2}-\d{2}$/.test(t.date) && TYPE_LABELS[t.type])
-    .map((t, i) => ({ ...t, id: String(t.id || `${Date.now()}-${i}`), qty: n(t.qty), unitUSD: n(t.unitUSD), feeUSD: n(t.feeUSD), totalUSD: n(t.totalUSD) }));
+  const total = imported.transactions.length;
+  imported.transactions = cleanTransactions(imported.transactions);
+  const count = imported.transactions.length;
+  if (total && !count) return false;
+  if (state.transactions.length && !confirm(`Şu anki ${state.transactions.length} işlem silinip yerine yedekteki ${count} işlem gelecek. Devam edilsin mi?`)) {
+    resetBackupForm();
+    showToast('Geri yükleme iptal edildi, kayıtlarına dokunulmadı');
+    return true;
+  }
   mergeSavedState(imported);
   setDisplayCurrency(state.displayCurrency); // kaydeder ve yeniden çizer
   renderDcaTemplates();
   resetBackupForm();
   document.getElementById('backupModal').classList.add('hidden');
-  showToast(`${imported.transactions.length} işlem geri yüklendi`);
+  if (!_saveWarned) showToast(`${count} işlem geri yüklendi${total > count ? `, ${total - count} bozuk kayıt atlandı` : ''}`);
   return true;
 }
 
@@ -2652,7 +2841,7 @@ async function importBulkCSV() {
     const gross = qty * unitUSD;
     const totalUSD = csvNum(totalRaw) || (type === 'SELL' ? gross - feeUSD : gross + (type === 'BUY' ? feeUSD : 0));
     const okNums = type === 'DIVIDEND' ? totalUSD > 0 : (qty > 0 && unitUSD > 0 && totalUSD > 0);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || isNaN(new Date(date)) || !type || !symbol || !okNums) { skipped++; return; }
+    if (!isRealDate(date) || !type || !symbol || !okNums) { skipped++; return; }
     rows.push({
       id: `${Date.now()}-${i}`,
       date,
@@ -2703,11 +2892,16 @@ async function importBulkCSV() {
 }
 
 /* ================= NAVİGASYON & OLAY BAĞLANTILARI ================= */
-function setDisplayCurrency(curr) {
-  state.displayCurrency = curr;
+function paintCurrencyButtons() {
+  const curr = state.displayCurrency;
   document.getElementById('btnCurrTRY').className = curr === 'TRY' ? 'px-2 py-1 rounded-md bg-blue-600 text-white transition' : 'px-2 py-1 rounded-md text-slate-400 hover:text-white transition';
   document.getElementById('btnCurrUSD').className = curr === 'USD' ? 'px-2 py-1 rounded-md bg-blue-600 text-white transition' : 'px-2 py-1 rounded-md text-slate-400 hover:text-white transition';
   document.getElementById('btnCurrEUR').className = curr === 'EUR' ? 'px-2 py-1 rounded-md bg-blue-600 text-white transition' : 'px-2 py-1 rounded-md text-slate-400 hover:text-white transition';
+}
+
+function setDisplayCurrency(curr) {
+  state.displayCurrency = curr;
+  paintCurrencyButtons();
   saveState();
   renderAll();
 }
@@ -3192,6 +3386,7 @@ window.addEventListener('DOMContentLoaded', () => {
   bindEvents();
   const today = localDateStr();
   document.getElementById('tradeDateInput').value = today;
+  ui.autoTradeDate = today;
   document.getElementById('tradeFxInput').value = state.usdTry.toFixed(2).replace('.', ',');
   setDisplayCurrency(state.displayCurrency);
   selectAsset('VOO', 'Vanguard S&P 500 ETF', 'US');
@@ -3213,14 +3408,21 @@ window.addEventListener('DOMContentLoaded', () => {
   const LIVE_REFRESH_MS = 30000;
   setInterval(() => {
     if (!document.hidden && navigator.onLine !== false) {
-      refreshAllPrices({ silent: true });
+      refreshAllPrices({ silent: true, light: true });
     }
   }, LIVE_REFRESH_MS);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && navigator.onLine !== false && Date.now() - _lastRefreshAt > 15000) {
-      refreshAllPrices({ silent: true });
+    if (document.hidden) return;
+    if (adoptOtherTabState()) renderAll();
+    if (navigator.onLine !== false && Date.now() - _lastRefreshAt > 15000) {
+      refreshAllPrices({ silent: true, light: true });
     }
   });
+  window.addEventListener('storage', e => {
+    if ((e.key === STORAGE_KEY || e.key === null) && adoptOtherTabState()) renderAll();
+  });
+  // Ana ekrana eklenen uygulamada tarayıcı yer açmak için kayıtları silmesin
+  if (matchMedia('(display-mode: standalone)').matches) navigator.storage?.persist?.().catch(() => {});
   window.addEventListener('online', () => refreshAllPrices({ silent: true }));
 });
 

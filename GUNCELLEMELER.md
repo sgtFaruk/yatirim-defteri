@@ -1,5 +1,32 @@
 # Güncellemeler
 
+## v44 — 27 Aralık 2026
+
+### Kayıt Güvenliği
+- Uygulama iki sekmede açıkken otomatik yenileme, diğer sekmede eklenen işlemi silebiliyordu; sekmeler artık birbirinin kaydını alıyor.
+- Bozuk bir yedek veya kayıt uygulamayı açılmaz hâle getirmiyor; hatalı kayıtlar atlanıyor, okunamayan kaydın kopyası saklanıyor.
+- Cihazda yer kalmayıp kayıt yapılamazsa uyarı veriyor. Yedek geri yüklerken mevcut işlemlerin silineceği soruluyor.
+- Yılı yanlış yazılmış veya ileri tarihli işlem eklenemiyor.
+
+### Otomatik Yenileme
+- 30 saniyelik yenileme yalnızca eldeki varlıkları soruyor; kur 10 dakikada, TÜFE 6 saatte bir alınıyor. Daha az internet ve pil harcar.
+- Yenilemede logolar ve dağılım halkası yanıp sönmüyor, açık filtre menüsü kapanmıyor. Fiyat alınamazsa "Canlı" yerine son güncelleme saati yazıyor.
+- Aşağı çekerek yenileme sonucu her zaman bildiriyor. Gece açık kalan uygulamada işlem tarihi yeni güne geçiyor.
+
+### Düzeltmeler
+- Kurum yazılmadan yapılan satıştan sonra kurum dağılımının toplamı %100'ü aşmıyor. "Belirtilmedi" filtresi kısmen kurumsuz varlıkları da gösteriyor.
+- Gizlilik modunda yedek akçe adetleri de gizleniyor.
+- Çevrimdışı açılışta logo eksik kalmıyor; çok yavaş internette 4 saniye sonra kayıtlı kopya açılıyor.
+- Yerel sunucu gizli klasörleri (`.git`) ve klasör listelerini açmıyor. Bulut Worker kodu yalnızca uygulamadan gelen isteklere veri veriyor (Cloudflare'e yeniden yapıştırılmalı).
+
+## v43 — 27 Aralık 2026
+
+- Yenile düğmesi kaldırıldı, fiyatlar 30 saniyede bir kendiliğinden güncelleniyor. Gizlilik düğmesi açıkken üstü çizili göz gösteriyor.
+
+## v42 — 27 Aralık 2026
+
+- Uygulama ve ana ekran logosu yeni boğa amblemi oldu.
+
 ## v41 — 27 Aralık 2026
 
 ### Bulut Ayarı

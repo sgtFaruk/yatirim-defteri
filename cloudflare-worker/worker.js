@@ -27,7 +27,7 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 
 function isOriginAllowed(origin) {
-  if (!origin) return true; // Doğrudan sağlık testi / curl
+  if (!origin) return true; // Yalnızca sağlık testi; veri uçları aşağıda ayrıca Origin ister
   if (ALLOWED_ORIGINS.has(origin)) return true;
   if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
   return false;
@@ -80,6 +80,9 @@ export default {
     if (url.pathname === '/' || url.pathname === '/api/health') {
       return jsonResponse({ ok: true, service: 'yatirim-defteri-worker' }, 200, corsHeaders);
     }
+
+    // Veri uçları yalnızca uygulamanın kendi sayfasından çağrılabilir (tarayıcı Origin'i her zaman gönderir)
+    if (!origin) return jsonResponse({ error: 'Yetkisiz kaynak (Origin)' }, 403, corsHeaders);
 
     // 2. Resmi TCMB Yıllık TÜFE Enflasyon Ucu (1 saat önbellekli)
     if (url.pathname === '/api/inflation') {
@@ -139,6 +142,7 @@ export default {
 
       try {
         const resp = await fetch(target, {
+          redirect: 'manual', // izinli olmayan bir adrese yönlendirilemesin
           headers: {
             'User-Agent': USER_AGENT,
             Accept: 'application/json, text/plain, */*',

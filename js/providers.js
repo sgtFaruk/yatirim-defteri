@@ -19,7 +19,8 @@ const DEFAULT_CRYPTO = ['BTC', 'ETH', 'SOL', 'AVAX', 'XRP', 'BNB', 'LINK', 'ADA'
 const STABLECOINS = new Set(['USDT', 'USDC', 'DAI', 'FDUSD']);
 
 function cryptoId(sym) {
-  return (state.cryptoIds && state.cryptoIds[sym]) || CRYPTO_IDS[sym] || null;
+  // Bilinen semboller önce: aramada çıkan aynı sembollü başka coin SOL, BTC gibi varlıkların kaynağını değiştirmesin
+  return CRYPTO_IDS[sym] || (state.cryptoIds && state.cryptoIds[sym]) || null;
 }
 
 async function fetchJSONDirect(url, timeout = 6000) {

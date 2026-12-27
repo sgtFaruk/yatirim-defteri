@@ -1,8 +1,8 @@
-const CACHE_NAME = 'yatirim-defteri-v43';
+const CACHE_NAME = 'yatirim-defteri-v44';
 const ASSETS = [
   './',
   './index.html',
-  './css/app.css?v=43',
+  './css/app.css?v=44',
   './vendor/tailwind-3.4.17.js',
   './vendor/chart-4.4.7.umd.min.js',
   './vendor/jspdf-2.5.1.umd.min.js',
@@ -12,20 +12,16 @@ const ASSETS = [
   './vendor/fonts/plus-jakarta-sans-latin-ext.woff2',
   './vendor/fonts/jetbrains-mono-latin.woff2',
   './vendor/fonts/jetbrains-mono-latin-ext.woff2',
-  './js/boot.js?v=43',
-  './js/providers.js?v=43',
-  './js/app.js?v=43',
-  './js/growth.js?v=43',
-  './js/quickadd.js?v=43',
-  './js/lock.js?v=43',
+  './js/boot.js?v=44',
+  './js/providers.js?v=44',
+  './js/app.js?v=44',
+  './js/growth.js?v=44',
+  './js/quickadd.js?v=44',
+  './js/lock.js?v=44',
   './manifest.json',
-  './icon-192.png',
-  './icon-512.png',
-  './maskable-icon-512.png',
-  './apple-touch-icon.png',
-  './icon-192.png?v=43',
-  './icon-512.png?v=43',
-  './apple-touch-icon.png?v=43'
+  './icon-192.png?v=44',
+  './icon-512.png?v=44',
+  './apple-touch-icon.png?v=44'
 ];
 
 self.addEventListener('install', (event) => {
@@ -52,15 +48,31 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   // Uygulama dosyaları: önce ağdan taze al (HTTP önbelleğini atla), çevrimdışıysa önbellekten ver
-  event.respondWith(
-    fetch(event.request, { cache: 'no-cache' })
-      .then((res) => {
-        if (res.ok) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return res;
-      })
-      .catch(() => caches.match(event.request))
-  );
+  if (event.request.method !== 'GET') return;
+  event.respondWith(respond(event));
 });
+
+const SLOW_NET_MS = 4000;
+
+async function respond(event) {
+  const req = event.request;
+  const cache = await caches.open(CACHE_NAME);
+  // Kütüphaneler sürümle birlikte değişir; önbellekte varsa ağa hiç gitme
+  if (new URL(req.url).pathname.includes('/vendor/')) {
+    const hit = await cache.match(req);
+    if (hit) return hit;
+  }
+  const net = fetch(req, { cache: 'no-cache' }).then((res) => {
+    if (res.ok) event.waitUntil(cache.put(req, res.clone()).catch(() => {}));
+    return res;
+  });
+  // Bağlantı çok yavaşsa boş ekranda bekletme: kayıtlı kopyayı ver, yenisi arkada insin
+  const saved = async () => (await cache.match(req)) || (req.mode === 'navigate' ? cache.match('./index.html') : undefined);
+  const slow = new Promise((resolve) => setTimeout(resolve, SLOW_NET_MS)).then(saved);
+  event.waitUntil(net.catch(() => {}));
+  try {
+    return (await Promise.race([net, slow])) || (await net);
+  } catch (e) {
+    return (await saved()) || Response.error();
+  }
+}
