@@ -1,5 +1,11 @@
 # Güncellemeler
 
+## v45 — 27 Aralık 2026
+
+### Parmak İzi ile Giriş
+- Kilit ekranı gelince parmak izi / yüz tanıma kendiliğinden soruluyor. Vazgeçilirse şifre ekranı kalır, simgeye dokununca yeniden sorar.
+- Şifre ilk belirlendiğinde, destekleyen telefonlarda parmak izini açmayı öneriyor.
+
 ## v44 — 27 Aralık 2026
 
 ### Kayıt Güvenliği

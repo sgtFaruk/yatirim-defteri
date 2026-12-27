@@ -29,10 +29,10 @@
   <script src="vendor/jspdf-autotable-3.5.31.min.js"></script>
   <link rel="stylesheet" href="vendor/fonts/fonts.css" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=44" />
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=44" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=45" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=45" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <link rel="stylesheet" href="css/app.css?v=44" />
+  <link rel="stylesheet" href="css/app.css?v=45" />
 </head>
 <body class="pb-28 min-h-screen select-none">
 
@@ -41,7 +41,7 @@
     <div class="intro-glow"></div>
     <div class="intro-content">
       <div class="intro-logo-wrap">
-        <img src="icon-512.png?v=44" alt="Yatırım Defteri" class="intro-logo" />
+        <img src="icon-512.png?v=45" alt="Yatırım Defteri" class="intro-logo" />
       </div>
       <div class="intro-title">Yatırım Defteri</div>
       <svg class="intro-spark" viewBox="0 0 180 42" fill="none" aria-hidden="true">
@@ -61,12 +61,12 @@
       </svg>
     </div>
   </div>
-  <script src="js/boot.js?v=44"></script>
+  <script src="js/boot.js?v=45"></script>
 
   <!-- UYGULAMA KİLİDİ: introdan sonra gelir (js/lock.js) -->
   <div id="lockScreen" class="lock-screen" role="dialog" aria-modal="true" aria-label="Uygulama kilidi">
     <div class="lock-inner">
-      <img src="icon-192.png?v=44" alt="" class="lock-logo" />
+      <img src="icon-192.png?v=45" alt="" class="lock-logo" />
       <div class="lock-title">Yatırım Defteri</div>
       <div id="lockMain" class="lock-main">
         <div id="lockMsg" class="lock-msg" aria-live="polite">Şifreni gir</div>
@@ -87,6 +87,14 @@
         </div>
         <button type="button" id="lockLink" class="lock-link">Şifremi unuttum</button>
       </div>
+      <div id="lockOffer" class="hidden lock-offer">
+        <span class="lock-offer-icon"><svg width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v2.5c0 2.5-.6 4.6-1.6 6.5M8.5 19c.7-1.6 1-3.4 1-5.5V11a2.5 2.5 0 015 0v2.5c0 2-.3 4-1 6M6 16.5c.3-1 .4-2 .4-3V11a5.6 5.6 0 0111.2 0v2.5c0 1.3-.1 2.6-.4 3.8M4 13v-2a8 8 0 0113-6.2M19.4 8c.4.9.6 1.9.6 3v1.5"/></svg></span>
+        <div class="lock-title">Parmak iziyle de aç</div>
+        <p>Uygulama açılınca kendiliğinden sorulur. Şifren yedek olarak kalır.</p>
+        <div id="lockOfferErr" class="lock-err" aria-live="polite"></div>
+        <button type="button" id="lockOfferYes" class="lock-offer-yes">Parmak izini aç</button>
+        <button type="button" id="lockOfferNo" class="lock-link">Şimdi değil</button>
+      </div>
       <div id="lockForgotBox" class="hidden lock-forgot">
         <p>Şifre yalnızca bu telefonda durur, geri getirilemez. Sıfırlarsan <b>bu cihazdaki tüm kayıtlar ve kilit silinir</b>. Sonra yedek dosyandan geri yükleyebilirsin.</p>
         <p>Yedeğin yoksa silme; kayıtlar geri gelmez.</p>
@@ -102,7 +110,7 @@
   <!-- ÜST BAR (375px mobil taşmasız) -->
   <header class="sticky top-0 z-30 bg-[#0b0e14]/95 backdrop-blur border-b border-[#1e2636] px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
     <div class="flex items-center gap-2 min-w-0 flex-1">
-      <img src="icon-192.png?v=44" alt="Yatırım Defteri" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl shadow-md border border-blue-500/30 shrink-0" />
+      <img src="icon-192.png?v=45" alt="Yatırım Defteri" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl shadow-md border border-blue-500/30 shrink-0" />
       <div class="min-w-0">
         <div class="text-[13px] sm:text-sm font-semibold tracking-tight leading-none truncate">Yatırım Defteri</div>
         <div id="liveRateBadge" class="text-[9.5px] sm:text-[11px] text-slate-400 mono mt-0.5 tracking-tight whitespace-nowrap">USD: ...</div>
@@ -1135,10 +1143,10 @@
 
   <div id="toast" class="w-max max-w-[92vw] text-center fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
-<script src="js/providers.js?v=44"></script>
-<script src="js/app.js?v=44"></script>
-<script src="js/growth.js?v=44"></script>
-<script src="js/quickadd.js?v=44"></script>
-<script src="js/lock.js?v=44"></script>
+<script src="js/providers.js?v=45"></script>
+<script src="js/app.js?v=45"></script>
+<script src="js/growth.js?v=45"></script>
+<script src="js/quickadd.js?v=45"></script>
+<script src="js/lock.js?v=45"></script>
 </body>
 </html>

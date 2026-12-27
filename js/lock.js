@@ -26,6 +26,7 @@
 
   let mode = 'unlock'; // 'unlock' | 'verify' | 'new' | 'confirm'
   let typed = '', busy = false, first = '', pending = null, waitTimer = null, hiddenAt = 0, bioBusy = false;
+  let bioAbort = null, hiddenByBio = false, autoTimer = null;
 
   const isLocked = () => root.classList.contains('yd-locked');
   const TITLES = { unlock: 'Şifreni gir', verify: 'Şu anki şifreni gir', new: 'Yeni 4 haneli şifre belirle', confirm: 'Yeni şifreyi tekrar gir' };
@@ -62,6 +63,7 @@
     typed = '';
     drawDots();
     $('lockForgotBox').classList.add('hidden');
+    $('lockOffer').classList.add('hidden');
     $('lockMain').classList.remove('hidden');
     $('lockBioKey').style.visibility = m === 'unlock' && readCfg()?.bio ? '' : 'hidden';
     $('lockLink').textContent = m === 'unlock' ? 'Şifremi unuttum' : 'Vazgeç';
@@ -72,9 +74,12 @@
     finishAsk(null);
     root.classList.add('yd-locked');
     setMode('unlock');
+    autoBio();
   }
   function unlock() {
     root.classList.remove('yd-locked');
+    clearTimeout(autoTimer);
+    bioAbort?.abort(); // şifreyle açıldıysa bekleyen parmak izi isteği kapansın
     hiddenAt = 0; // parmak izi penceresi uygulamayı arka plana aldıysa hemen yeniden kilitlenmesin
     typed = '';
     drawDots();
@@ -174,13 +179,15 @@
     } finally { bioBusy = false; hiddenAt = 0; }
   }
 
-  async function bioUnlock() {
+  async function bioUnlock(auto = false) {
     const cfg = readCfg();
     if (busy || bioBusy || mode !== 'unlock' || !cfg?.bio) return;
     bioBusy = true;
+    bioAbort = new AbortController();
+    say('Parmağını okut');
     try {
       const challenge = random(32);
-      const res = await navigator.credentials.get({ publicKey: {
+      const res = await navigator.credentials.get({ signal: bioAbort.signal, publicKey: {
         challenge, userVerification: 'required', timeout: 60000,
         allowCredentials: [{ type: 'public-key', id: fromB64(cfg.bio), transports: ['internal'] }]
       } });
@@ -188,12 +195,47 @@
       const sent = JSON.parse(new TextDecoder().decode(res.response.clientDataJSON)).challenge;
       const mine = toB64(challenge).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       if (!verified || sent !== mine) throw new Error('doğrulanmadı');
-      cfg.fails = 0; cfg.until = 0;
-      writeCfg(cfg);
+      if (!isLocked()) return;
+      writeCfg({ ...readCfg(), fails: 0, until: 0 });
       unlock();
     } catch (e) {
-      say('Doğrulanamadı, şifreni gir', 'bad');
-    } finally { bioBusy = false; }
+      // Kendiliğinden açılan pencere kapatıldıysa hata gibi gösterme; kişi o sırada şifre yazıyorsa yazıyı değiştirme
+      if (isLocked() && mode === 'unlock' && !typed && !busy && !waitLeft()) {
+        if (auto) say(TITLES.unlock); else say('Doğrulanamadı, şifreni gir', 'bad');
+      }
+    } finally { bioBusy = false; bioAbort = null; }
+  }
+
+  // Kilit ekranı gelince bir kez kendiliğinden sorar. İntro bitmeden veya sayfa öne gelmeden sormaz (tarayıcı reddeder).
+  function autoBio() {
+    clearTimeout(autoTimer);
+    if (!isLocked() || mode !== 'unlock' || document.hidden || !readCfg()?.bio || waitLeft() > 0) return;
+    const intro = $('appIntroSplash');
+    if ((intro && !intro.classList.contains('intro-hide')) || !document.hasFocus()) {
+      autoTimer = setTimeout(autoBio, 200);
+      return;
+    }
+    if (!typed && $('lockForgotBox').classList.contains('hidden')) bioUnlock(true);
+  }
+
+  // Yeni şifreden sonra parmak izini önerir; açılırsa true döner
+  function offerBio() {
+    finishAsk(null);
+    $('lockMain').classList.add('hidden');
+    $('lockForgotBox').classList.add('hidden');
+    $('lockOffer').classList.remove('hidden');
+    $('lockOfferErr').textContent = '';
+    root.classList.add('yd-ask');
+    return new Promise(res => { pending = res; });
+  }
+  async function acceptOffer() {
+    if (bioBusy) return;
+    $('lockOfferErr').textContent = '';
+    try {
+      const id = await bioRegister();
+      if (!id) throw new Error('kimlik yok');
+      finishAsk(writeCfg({ ...readCfg(), bio: id }));
+    } catch (e) { $('lockOfferErr').textContent = 'Eklenemedi. Tekrar dene veya "Şimdi değil"e dokun'; }
   }
 
   /* ---------------- ŞİFREMİ UNUTTUM: sıfırla, yedekten dön ---------------- */
@@ -243,7 +285,10 @@
       return showToast('Önce "Tam Yedek İndir"e bas. Yedeksiz devam etmek için tekrar dokun');
     }
     const pin = await ask('new');
-    if (pin && await savePin(pin)) showToast('Uygulama kilidi açıldı');
+    if (pin && await savePin(pin)) {
+      const bio = await bioAvailable() && await offerBio();
+      showToast(bio ? 'Uygulama kilidi ve parmak izi açıldı' : 'Uygulama kilidi açıldı');
+    }
     renderSettings();
   }
 
@@ -273,6 +318,7 @@
     const cfg = readCfg();
     if (!cfg) return root.classList.remove('yd-cover');
     if (document.hidden) {
+      if (bioBusy) hiddenByBio = true; // gizleyen, telefonun kendi parmak izi penceresi
       if (!hiddenAt) hiddenAt = Date.now();
       root.classList.add('yd-cover'); // uygulama geçiş ekranında portföy görünmesin
       return;
@@ -282,12 +328,16 @@
     hiddenAt = 0;
     root.classList.remove('yd-cover');
     if (isLocked() && waitLeft() > 0) showWait();
+    if (!hiddenByBio) autoBio(); // pencere kapanınca yeniden sorup döngüye girme
+    hiddenByBio = false;
   }
 
   $('lockPad').addEventListener('click', e => {
     const k = e.target.closest('button')?.dataset.key;
     if (k === 'bio') bioUnlock(); else if (k) press(k);
   });
+  $('lockOfferYes').addEventListener('click', acceptOffer);
+  $('lockOfferNo').addEventListener('click', () => { if (!bioBusy) finishAsk(null); });
   $('lockLink').addEventListener('click', onLink);
   $('lockWipeBack').addEventListener('click', () => setMode('unlock'));
   $('lockWipeBtn').addEventListener('click', wipe);
@@ -307,5 +357,5 @@
   $('lockChangePin').addEventListener('click', changePin);
   $('lockDelay').addEventListener('change', e => { const cfg = readCfg(); if (cfg) writeCfg({ ...cfg, delay: Number(e.target.value) }); });
 
-  if (isLocked()) setMode('unlock');
+  if (isLocked()) { setMode('unlock'); autoBio(); }
 })();

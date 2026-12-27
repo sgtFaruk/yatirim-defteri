@@ -490,6 +490,13 @@ html.yd-locked body > *:not(#lockScreen):not(#appIntroSplash), html.yd-cover bod
 .lock-forgot { width: 100%; margin-top: 16px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.55; color: var(--text-secondary); text-align: center; }
 .lock-forgot.hidden { display: none; }
 .lock-forgot b { color: var(--text-primary); }
+.lock-offer { width: 100%; display: flex; flex-direction: column; align-items: center; font-size: 13px; line-height: 1.55; color: var(--text-secondary); text-align: center; }
+.lock-offer.hidden { display: none; }
+.lock-offer .lock-title { color: var(--text-primary); }
+.lock-offer p { margin-top: 4px; }
+.lock-offer .lock-err { min-height: 20px; margin: 10px 0; }
+.lock-offer-icon { display: flex; padding: 20px; margin: clamp(16px, 4vh, 32px) 0 6px; border-radius: 50%; border: 1px solid #2563eb; background: #131822; color: #60a5fa; }
+.lock-offer-yes { width: 100%; padding: 12px; border-radius: 12px; background: #2563eb; color: #fff; font-size: 14px; font-weight: 600; }
 .lock-wipe { padding: 11px; border-radius: 12px; border: 1px solid rgba(244, 63, 94, 0.45); background: rgba(244, 63, 94, 0.14); color: #fda4af; font-weight: 600; }
 .lock-switch { position: relative; flex: none; width: 40px; height: 22px; border-radius: 11px; background: #263042; transition: background 0.15s; }
 .lock-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
