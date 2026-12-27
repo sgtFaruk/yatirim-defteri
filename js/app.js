@@ -1184,6 +1184,7 @@ function formatDisplay(val) {
 // Alanların sonundaki D: seçili para birimi (display)
 function computePortfolioAnalytics() {
   let realizedPnlD = 0;
+  const realizedByMonth = {}; // 'YYYY-MM' -> o ayki satışların kâr/zararı
   let totalDividendsD = 0;
   const map = {};
   let realizedPnlUSD = 0;
@@ -1242,6 +1243,8 @@ function computePortfolioAnalytics() {
         const pnlD = amtD * (tx.qty > 0 ? soldQty / tx.qty : 0) - costSoldD;
         h.realizedD += pnlD;
         realizedPnlD += pnlD;
+        const month = tx.date.slice(0, 7);
+        realizedByMonth[month] = (realizedByMonth[month] || 0) + pnlD;
         h.costD -= costSoldD;
         const keep = 1 - soldQty / h.qty;
         h.netCostD *= keep;
@@ -1266,27 +1269,23 @@ function computePortfolioAnalytics() {
   });
 
   const holdings = Object.values(map).filter(h => h.qty > 0.000001);
-  return { holdings, allAssetsMap: map, realizedPnlUSD, totalDividendsUSD, realizedPnlD, totalDividendsD, ordered };
+  return { holdings, allAssetsMap: map, realizedPnlUSD, totalDividendsUSD, realizedPnlD, realizedByMonth, totalDividendsD, ordered };
 }
 
 function getMonthlySummary() {
+  const { ordered, realizedByMonth } = computePortfolioAnalytics();
   const months = {};
-  const ordered = orderedTransactions();
   ordered.forEach(tx => {
     const m = tx.date.slice(0, 7);
-    if (!months[m]) months[m] = { buy: 0, sell: 0, div: 0 };
-    if (tx.type === 'BUY') months[m].buy += txAmount(tx);
-    else if (tx.type === 'SELL') months[m].sell += txAmount(tx);
-    else if (tx.type === 'DIVIDEND') months[m].div += txAmount(tx);
+    if (!months[m]) months[m] = { month: m, buy: 0, sell: 0, div: 0, pnl: null };
+    const v = months[m];
+    if (tx.type === 'BUY') v.buy += txAmount(tx);
+    else if (tx.type === 'SELL') v.sell += txAmount(tx);
+    else if (tx.type === 'DIVIDEND') v.div += txAmount(tx);
+    // Yalnızca alım yapılan ayda kâr/zarar oluşmaz (null)
+    if (tx.type !== 'BUY') v.pnl = (realizedByMonth[m] || 0) + v.div;
   });
-  const sorted = Object.entries(months).sort().slice(-6);
-  return sorted.map(([m, v]) => ({
-    month: m,
-    buy: v.buy,
-    sell: v.sell,
-    div: v.div,
-    net: v.sell + v.div - v.buy
-  }));
+  return Object.keys(months).sort().slice(-6).map(m => months[m]);
 }
   function getYearlySummary() {
   const months = {};
@@ -1651,20 +1650,31 @@ function renderMonthlySummary() {
   }
   wrap.classList.remove('hidden');
   const data = getMonthlySummary();
-  body.innerHTML = data.map(d => {
-    const netPos = d.net >= 0;
-    return `
-      <tr class="border-b border-[#1e2636]">
-        <td class="py-1 mono text-slate-300">${d.month}</td>
-        <td class="py-1 mono text-right text-rose-400">-${formatDisplay(d.buy)}</td>
-        <td class="py-1 mono text-right text-emerald-400">+${formatDisplay(d.sell)}</td>
-        <td class="py-1 mono text-right text-amber-400">+${formatDisplay(d.div)}</td>
-        <td class="py-1 mono text-right font-semibold ${netPos ? 'text-emerald-400' : 'text-rose-400'}">
-          ${netPos ? '+' : ''}${formatDisplay(d.net)}
-        </td>
-      </tr>
-    `;
-  }).join('');
+  const money = v => {
+    if (state.privacyMode) return formatDisplay(v);
+    const abs = Math.abs(v);
+    const dec = abs < 100 && Math.round(abs * 100) % 100 !== 0 ? 2 : 0;
+    const sign = { TRY: '₺', USD: '$', EUR: '€' }[state.displayCurrency];
+    return sign + abs.toLocaleString('tr-TR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  };
+  const cell = (v, color) => `<td class="py-1 mono text-right ${v > 0 ? color : 'text-slate-500'}">${v > 0 ? money(v) : '–'}</td>`;
+  const pnlCell = v => {
+    if (v == null) return '<td class="py-1 mono text-right text-slate-500">–</td>';
+    const mark = state.privacyMode ? '' : v < 0 ? '-' : '+';
+    return `<td class="py-1 mono text-right font-semibold ${v < 0 ? 'text-rose-400' : 'text-emerald-400'}">${mark}${money(v)}</td>`;
+  };
+  const row = (label, d, cls) => `
+      <tr class="${cls}">
+        <td class="py-1 mono">${label}</td>
+        ${cell(d.buy, '')}${cell(d.sell, '')}${cell(d.div, 'text-amber-400')}${pnlCell(d.pnl)}
+      </tr>`;
+  const total = data.reduce((t, d) => ({
+    buy: t.buy + d.buy, sell: t.sell + d.sell, div: t.div + d.div,
+    pnl: d.pnl == null ? t.pnl : (t.pnl || 0) + d.pnl
+  }), { buy: 0, sell: 0, div: 0, pnl: null });
+  body.innerHTML = data.length
+    ? data.map(d => row(d.month, d, 'border-b border-[#1e2636] text-slate-300')).join('') + row('Toplam', total, 'font-semibold text-slate-100')
+    : '<tr><td colspan="5" class="py-2 text-center text-slate-500">Henüz işlem yok</td></tr>';
 }
 
 document.getElementById('btnToggleMonthly').addEventListener('click', () => {

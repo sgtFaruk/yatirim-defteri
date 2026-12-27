@@ -19,7 +19,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <link rel="stylesheet" href="css/app.css?v=37" />
+  <link rel="stylesheet" href="css/app.css?v=39" />
 </head>
 <body class="pb-28 min-h-screen select-none">
 
@@ -56,6 +56,53 @@
       } else {
         sessionStorage.setItem('yd_intro_shown', '1');
       }
+    } catch (e) {}
+  </script>
+
+  <!-- UYGULAMA KİLİDİ: introdan sonra gelir (js/lock.js) -->
+  <div id="lockScreen" class="lock-screen" role="dialog" aria-modal="true" aria-label="Uygulama kilidi">
+    <div class="lock-inner">
+      <img src="icon-512.svg" alt="" class="lock-logo" />
+      <div class="lock-title">Yatırım Defteri</div>
+      <div id="lockMain" class="lock-main">
+        <div id="lockMsg" class="lock-msg" aria-live="polite">Şifreni gir</div>
+        <div id="lockDots" class="lock-dots" aria-hidden="true"><span class="lock-dot"></span><span class="lock-dot"></span><span class="lock-dot"></span><span class="lock-dot"></span></div>
+        <div id="lockPad" class="lock-pad">
+          <button type="button" class="lock-key" data-key="1">1</button>
+          <button type="button" class="lock-key" data-key="2">2</button>
+          <button type="button" class="lock-key" data-key="3">3</button>
+          <button type="button" class="lock-key" data-key="4">4</button>
+          <button type="button" class="lock-key" data-key="5">5</button>
+          <button type="button" class="lock-key" data-key="6">6</button>
+          <button type="button" class="lock-key" data-key="7">7</button>
+          <button type="button" class="lock-key" data-key="8">8</button>
+          <button type="button" class="lock-key" data-key="9">9</button>
+          <button type="button" class="lock-key lock-key-plain" data-key="bio" id="lockBioKey" aria-label="Parmak izi veya yüz tanıma ile aç"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v2.5c0 2.5-.6 4.6-1.6 6.5M8.500 19c.7-1.600 1-3.400 1-5.500V11a2.500 2.500 0 015 0v2.500c0 2-.3 4-1 6M6 16.500c.300-1 .400-2 .400-3V11a5.600 5.600 0 0111.200 0v2.500c0 1.300-.1 2.600-.4 3.800M4 13v-2a8 8 0 0113-6.200M19.400 8c.400.900.600 1.900.600 3v1.500"/></svg></button>
+          <button type="button" class="lock-key" data-key="0">0</button>
+          <button type="button" class="lock-key lock-key-plain" data-key="del" aria-label="Sil"><svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11v14H9l-6-7 6-7zM12.500 9.500l5 5M17.500 9.500l-5 5"/></svg></button>
+        </div>
+        <button type="button" id="lockLink" class="lock-link">Şifremi unuttum</button>
+      </div>
+      <div id="lockForgotBox" class="hidden lock-forgot">
+        <p>Şifre yalnızca bu telefonda durur, geri getirilemez. Sıfırlarsan <b>bu cihazdaki tüm kayıtlar ve kilit silinir</b>. Sonra yedek dosyandan geri yükleyebilirsin.</p>
+        <p>Yedeğin yoksa silme; kayıtlar geri gelmez.</p>
+        <label for="lockWipeInput">Devam etmek için SİL yaz</label>
+        <input type="text" id="lockWipeInput" autocomplete="off" class="w-full px-3 py-2.5 rounded-xl text-center" />
+        <div id="lockWipeErr" class="lock-err" aria-live="polite"></div>
+        <button type="button" id="lockWipeBtn" class="lock-wipe">Kayıtları sil ve sıfırla</button>
+        <button type="button" id="lockWipeBack" class="lock-link">Geri dön</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    // Kilit açıksa portföy ekrana hiç çizilmeden kapatılır
+    try {
+      if (sessionStorage.getItem('yd_wipe') === '1') {
+        ['yatirim_defteri_v1', 'portfoy_pro_v6', 'yatirim_defteri_kilit', 'yatirim_defteri_gemini_key'].forEach(function (k) { localStorage.removeItem(k); });
+        sessionStorage.removeItem('yd_wipe');
+        indexedDB.deleteDatabase('yatirim_defteri_gecmis');
+      }
+      if (localStorage.getItem('yatirim_defteri_kilit')) document.documentElement.classList.add('yd-locked');
     } catch (e) {}
   </script>
 
@@ -768,12 +815,13 @@
                   <th class="pb-1 mono text-right">Alım</th>
                   <th class="pb-1 mono text-right">Satış</th>
                   <th class="pb-1 mono text-right">Temettü</th>
-                  <th class="pb-1 mono text-right">Net Akış</th>
+                  <th class="pb-1 mono text-right">Kâr/Zarar</th>
                 </tr>
               </thead>
               <tbody id="monthlyTableBody"></tbody>
             </table>
           </div>
+          <p class="text-[11px] text-slate-400">Kâr/Zarar = satıştan kazanç + temettü. Elinde duranlar dahil değil.</p>
         </div>
       </div>
 
@@ -988,6 +1036,31 @@
       <button type="button" id="btnDownloadJSON" class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold">
         Tam Yedek İndir (.json)
       </button>
+
+      <!-- UYGULAMA KİLİDİ AYARLARI -->
+      <div class="pt-2 border-t border-[#1e2636] space-y-2.5 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-semibold text-slate-300">Uygulama Kilidi (şifreyle aç)</span>
+          <button type="button" id="lockToggle" role="switch" aria-checked="false" aria-label="Uygulama kilidi" class="lock-switch"></button>
+        </div>
+        <div id="lockOptions" class="hidden space-y-2.5">
+          <div id="lockBioRow" class="hidden flex items-center justify-between gap-2">
+            <span class="text-slate-300">Parmak izi / yüz tanıma</span>
+            <button type="button" id="lockBioToggle" role="switch" aria-checked="false" aria-label="Parmak izi veya yüz tanıma" class="lock-switch"></button>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <label for="lockDelay" class="text-slate-300">Arka planda kalınca kilitle</label>
+            <select id="lockDelay" class="px-2.5 py-1.5 rounded-xl text-xs">
+              <option value="0">Hemen</option>
+              <option value="60">1 dk sonra</option>
+              <option value="300">5 dk sonra</option>
+              <option value="900">15 dk sonra</option>
+            </select>
+          </div>
+          <button type="button" id="lockChangePin" class="w-full flex items-center justify-between py-1 text-slate-300 hover:text-white"><span>Şifreyi değiştir</span><span aria-hidden="true">›</span></button>
+        </div>
+        <p class="text-[11px] text-slate-400">Şifreyi unutursan kayıtların ancak yedek dosyandan geri gelir. Kilidi açmadan önce yedek al.</p>
+      </div>
       <div class="pt-2 border-t border-[#1e2636] space-y-1.5">
         <label class="text-xs font-semibold text-slate-300 block">JSON Yedekten Geri Yükle</label>
         <input type="file" id="restoreJsonInput" accept=".json,application/json" class="w-full text-xs p-2 rounded-xl" />
@@ -1053,9 +1126,10 @@
 
   <div id="toast" class="w-max max-w-[92vw] text-center fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
-<script src="js/providers.js?v=37"></script>
-<script src="js/app.js?v=37"></script>
-<script src="js/growth.js?v=37"></script>
-<script src="js/quickadd.js?v=37"></script>
+<script src="js/providers.js?v=39"></script>
+<script src="js/app.js?v=39"></script>
+<script src="js/growth.js?v=39"></script>
+<script src="js/quickadd.js?v=39"></script>
+<script src="js/lock.js?v=39"></script>
 </body>
 </html>

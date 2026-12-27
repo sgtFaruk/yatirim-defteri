@@ -1,5 +1,18 @@
 # Güncellemeler
 
+## v39 — 27 Aralık 2026
+
+### Uygulama Kilidi
+- İntrodan sonra 4 haneli şifre ekranı; destekleyen telefonlarda parmak izi / yüz tanıma. Yedekleme penceresinden açılır, başta kapalıdır.
+- 5 yanlış denemede 30 saniye bekletir. Uygulama arka planda seçilen süreden uzun kalırsa yeniden kilitlenir; uygulama geçiş ekranında portföy görünmez.
+- Şifre yalnızca cihazda, özeti alınarak saklanır; yedek dosyasına girmez. Unutulursa kayıtlar silinip yedekten geri yüklenir.
+
+## v38 — 27 Aralık 2026
+
+### Aylık Kar-Zarar Özeti
+- "Net Akış" sütununun yerine o ayın gerçek kâr/zararı geldi: satıştan kazanç + temettü.
+- Alım tutarı artık eksi ve kırmızı görünmüyor; altta toplam satırı var, boş değerler "–" ile gösteriliyor.
+
 ## v35 — 25 Aralık 2026
 
 ### Kolay Ekle
