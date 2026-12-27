@@ -513,12 +513,14 @@ function applyManualPrices() {
 const METAL_YAHOO = { GAU: 'GC=F', XAU: 'GC=F', XAG: 'SI=F', XPT: 'PL=F', XPD: 'PA=F' };
 
 let _refreshPromise = null;
-function refreshAllPrices() {
-  if (!_refreshPromise) _refreshPromise = doRefreshAllPrices().finally(() => { _refreshPromise = null; });
+let _lastRefreshAt = 0;
+function refreshAllPrices(opts = {}) {
+  const silent = !!(opts && opts.silent);
+  if (!_refreshPromise) _refreshPromise = doRefreshAllPrices(silent).finally(() => { _refreshPromise = null; });
   return _refreshPromise;
 }
 
-async function doRefreshAllPrices() {
+async function doRefreshAllPrices(silent = false) {
   const icon = document.getElementById('refreshIcon');
   if (icon) icon.classList.add('animate-spin');
 
@@ -570,11 +572,12 @@ async function doRefreshAllPrices() {
     renderAll();
     syncTradePriceWithLive(!ui.userEditedPrice);
     if (!anyOk) {
-      showToast('Fiyatlar alınamadı — internet bağlantınızı kontrol edin');
+      if (!silent) showToast('Fiyatlar alınamadı — internet bağlantınızı kontrol edin');
       return;
     }
-    document.getElementById('lastUpdateText').textContent = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-    showToast('Fiyatlar güncellendi');
+    _lastRefreshAt = Date.now();
+    document.getElementById('lastUpdateText').textContent = 'Canlı • ' + new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    if (!silent) showToast('Fiyatlar güncellendi');
   } catch (e) {
     console.warn(e);
   } finally {
@@ -1294,8 +1297,30 @@ function getMonthlySummary() {
   }));
 }
 
+function syncPrivacyIcon() {
+  const icon = document.getElementById('privacyIcon');
+  const btn = document.getElementById('btnPrivacyToggle');
+  if (!icon) return;
+  if (state.privacyMode) {
+    icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>';
+    if (btn) {
+      btn.setAttribute('aria-pressed', 'true');
+      btn.classList.add('text-blue-400', 'border-blue-500/40');
+      btn.classList.remove('text-slate-300', 'border-[#1e2636]');
+    }
+  } else {
+    icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>';
+    if (btn) {
+      btn.setAttribute('aria-pressed', 'false');
+      btn.classList.remove('text-blue-400', 'border-blue-500/40');
+      btn.classList.add('text-slate-300', 'border-[#1e2636]');
+    }
+  }
+}
+
 function renderAll() {
   document.getElementById('liveRateBadge').textContent = `USD ₺${state.usdTry.toFixed(2)} • EUR ₺${state.eurTry.toFixed(2)}`;
+  syncPrivacyIcon();
   checkBackupReminder();
 
   const { holdings, realizedPnlD, totalDividendsD, ordered } = computePortfolioAnalytics();
@@ -2730,7 +2755,7 @@ function bindEvents() {
   document.getElementById('btnCurrTRY').addEventListener('click', () => setDisplayCurrency('TRY'));
   document.getElementById('btnCurrUSD').addEventListener('click', () => setDisplayCurrency('USD'));
   document.getElementById('btnCurrEUR').addEventListener('click', () => setDisplayCurrency('EUR'));
-  document.getElementById('btnRefresh').addEventListener('click', refreshAllPrices);
+  document.getElementById('btnRefresh')?.addEventListener('click', () => refreshAllPrices({ silent: false }));
 
   document.getElementById('btnPrivacyToggle').addEventListener('click', () => {
     state.privacyMode = !state.privacyMode;
@@ -3182,7 +3207,21 @@ window.addEventListener('DOMContentLoaded', () => {
     const cur = document.querySelector('.floating-dock .nav-btn.dock-active');
     if (cur) updateDockSlider(cur, true);
   });
-  refreshAllPrices();
+  refreshAllPrices({ silent: true });
+
+  // Arka planda sürekli otomatik canlı fiyat güncellemesi (her 30 sn + ekrana dönüşte)
+  const LIVE_REFRESH_MS = 30000;
+  setInterval(() => {
+    if (!document.hidden && navigator.onLine !== false) {
+      refreshAllPrices({ silent: true });
+    }
+  }, LIVE_REFRESH_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && navigator.onLine !== false && Date.now() - _lastRefreshAt > 15000) {
+      refreshAllPrices({ silent: true });
+    }
+  });
+  window.addEventListener('online', () => refreshAllPrices({ silent: true }));
 });
 
 // Service Worker kayıtlı (PWA desteği + otomatik taze güncelleme)
