@@ -460,7 +460,7 @@ function attachLogoListeners(root = document) {
 }
 
 /* ================= YEDEKLI PROXY FETCH ================= */
-// Öncelik: 1) Yerel sunucu (/api/proxy) -> 2) Cloudflare Worker (<worker>/api/proxy) -> 3) Yedek proxy
+// Öncelik: 1) Yerel sunucu (/api/proxy) -> 2) Cloudflare Worker (<worker>/api/proxy). Tanınmayan aracı sitelere istek gönderilmez.
 let localProxyAvailable = location.protocol.startsWith('http') && (location.hostname === 'localhost' || location.hostname === '127.0.0.1');
 async function fetchWithCorsFallback(targetUrl) {
   if (localProxyAvailable) {
@@ -488,19 +488,6 @@ async function fetchWithCorsFallback(targetUrl) {
     } catch (e) {
       return null;
     }
-  }
-  const proxies = [
-    u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
-    u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`
-  ];
-  for (const make of proxies) {
-    try {
-      const ctrl = new AbortController();
-      const tid = setTimeout(() => ctrl.abort(), 5000);
-      const res = await fetch(make(targetUrl), { signal: ctrl.signal });
-      clearTimeout(tid);
-      if (res.ok) return await res.json();
-    } catch (e) {}
   }
   return null;
 }
@@ -2456,36 +2443,128 @@ function checkBackupReminder() {
   dot.classList.toggle('hidden', days < 7);
 }
 
-function downloadBackupJSON() {
-  state.lastBackupDate = localDateStr();
-  saveState();
-  checkBackupReminder();
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `yatirim-defteri-yedek-${state.lastBackupDate}.json`;
-  a.click();
-  showToast('JSON yedek indirildi');
+/* Şifreli yedek: şifreden PBKDF2 ile anahtar üretilir, içerik AES-GCM ile şifrelenir.
+   AES-GCM yanlış şifreyi ve bozulmuş dosyayı da yakalar; o durumda kayıtlara dokunulmaz. */
+const BACKUP_KDF_ITER = 600000;
+const BACKUP_PASS_MIN = 8;
+const bytesToB64 = buf => {
+  let s = '';
+  new Uint8Array(buf).forEach(b => { s += String.fromCharCode(b); });
+  return btoa(s);
+};
+const b64ToBytes = str => Uint8Array.from(atob(str), ch => ch.charCodeAt(0));
+
+async function backupKey(pass, salt, iter, usage) {
+  // normalize: ş, ğ gibi harfler her cihazda aynı bayta dönsün
+  const raw = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, raw, { name: 'AES-GCM', length: 256 }, false, [usage]);
+}
+
+async function encryptBackup(text, pass) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await backupKey(pass, salt, BACKUP_KDF_ITER, 'encrypt');
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(text));
+  return JSON.stringify({ app: 'yatirim-defteri', encrypted: 1, iter: BACKUP_KDF_ITER, salt: bytesToB64(salt), iv: bytesToB64(iv), data: bytesToB64(data) });
+}
+
+async function decryptBackup(file, pass) {
+  const iter = Number(file.iter);
+  if (!(iter >= 1000 && iter <= 5000000)) throw new Error('Geçersiz yedek'); // bozuk dosya telefonu kilitlemesin
+  const key = await backupKey(pass, b64ToBytes(file.salt), iter, 'decrypt');
+  const text = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(file.iv) }, key, b64ToBytes(file.data));
+  return JSON.parse(new TextDecoder().decode(text));
+}
+
+function setBackupMsg(id, text, ok) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = `text-[11px] empty:hidden ${ok ? 'text-emerald-400' : 'text-rose-400'}`;
+}
+
+let backupBusy = false;
+let pendingEncBackup = null; // seçilen, şifresi beklenen yedek dosyası
+
+function resetBackupForm() {
+  ['backupPass1', 'backupPass2', 'restorePass'].forEach(id => { document.getElementById(id).value = ''; });
+  setBackupMsg('backupMsg', '');
+  setBackupMsg('restoreMsg', '');
+  pendingEncBackup = null;
+  document.getElementById('restoreEncBox').classList.add('hidden');
+}
+
+function toggleBackupEncryption() {
+  const btn = document.getElementById('backupEncToggle');
+  const on = btn.getAttribute('aria-checked') !== 'true';
+  btn.setAttribute('aria-checked', String(on));
+  document.getElementById('backupPassBox').classList.toggle('hidden', !on);
+  setBackupMsg('backupMsg', '');
+}
+
+async function downloadBackupJSON() {
+  if (backupBusy) return;
+  const encrypt = document.getElementById('backupEncToggle').getAttribute('aria-checked') === 'true';
+  const pass = document.getElementById('backupPass1').value;
+  if (encrypt) {
+    if (!window.crypto?.subtle) return setBackupMsg('backupMsg', 'Bu bağlantıda şifreleme kullanılamıyor (https gerekir)');
+    if (pass.length < BACKUP_PASS_MIN) return setBackupMsg('backupMsg', `Şifre en az ${BACKUP_PASS_MIN} karakter olmalı`);
+    if (pass !== document.getElementById('backupPass2').value) return setBackupMsg('backupMsg', 'İki şifre aynı değil');
+  }
+  backupBusy = true;
+  try {
+    const today = localDateStr();
+    let text = JSON.stringify({ ...state, lastBackupDate: today }, null, 2);
+    if (encrypt) {
+      setBackupMsg('backupMsg', 'Şifreleniyor...', true);
+      text = await encryptBackup(text, pass);
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = `yatirim-defteri-yedek-${today}${encrypt ? '-sifreli' : ''}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    state.lastBackupDate = today;
+    saveState();
+    checkBackupReminder();
+    resetBackupForm();
+    setBackupMsg('backupMsg', encrypt ? 'Şifreli yedek indirildi' : 'Şifresiz yedek indirildi', true);
+    showToast(encrypt ? 'Şifreli yedek indirildi' : 'JSON yedek indirildi');
+  } catch (e) {
+    console.warn('Yedek hatası:', e);
+    setBackupMsg('backupMsg', 'Yedek alınamadı, tekrar dene');
+  } finally { backupBusy = false; }
+}
+
+// Yedeği uygular; dosya geçerli bir portföy yedeği değilse kayıtlara dokunmadan false döner
+function applyBackup(imported) {
+  if (!imported || !Array.isArray(imported.transactions)) return false;
+  const n = v => (isFinite(Number(v)) ? Number(v) : 0);
+  imported.transactions = imported.transactions
+    .filter(t => t && t.symbol && /^\d{4}-\d{2}-\d{2}$/.test(t.date) && TYPE_LABELS[t.type])
+    .map((t, i) => ({ ...t, id: String(t.id || `${Date.now()}-${i}`), qty: n(t.qty), unitUSD: n(t.unitUSD), feeUSD: n(t.feeUSD), totalUSD: n(t.totalUSD) }));
+  mergeSavedState(imported);
+  setDisplayCurrency(state.displayCurrency); // kaydeder ve yeniden çizer
+  renderDcaTemplates();
+  resetBackupForm();
+  document.getElementById('backupModal').classList.add('hidden');
+  showToast(`${imported.transactions.length} işlem geri yüklendi`);
+  return true;
 }
 
 function handleRestoreJSON(e) {
   const file = e.target.files?.[0];
   if (!file) return;
+  resetBackupForm();
   const reader = new FileReader();
   reader.onload = ev => {
     try {
       const imported = JSON.parse(ev.target.result);
-      if (imported && Array.isArray(imported.transactions)) {
-        const n = v => (isFinite(Number(v)) ? Number(v) : 0);
-        imported.transactions = imported.transactions
-          .filter(t => t && t.symbol && /^\d{4}-\d{2}-\d{2}$/.test(t.date) && TYPE_LABELS[t.type])
-          .map((t, i) => ({ ...t, id: String(t.id || `${Date.now()}-${i}`), qty: n(t.qty), unitUSD: n(t.unitUSD), feeUSD: n(t.feeUSD), totalUSD: n(t.totalUSD) }));
-        mergeSavedState(imported);
-        setDisplayCurrency(state.displayCurrency); // kaydeder ve yeniden çizer
-        renderDcaTemplates();
-        document.getElementById('backupModal').classList.add('hidden');
-        showToast(`${imported.transactions.length} işlem geri yüklendi`);
-      } else {
+      if (imported?.encrypted) {
+        pendingEncBackup = imported;
+        document.getElementById('restoreEncInfo').textContent = `${file.name} şifreli. Açmak için yedek şifresini gir.`;
+        document.getElementById('restoreEncBox').classList.remove('hidden');
+        document.getElementById('restorePass').focus();
+      } else if (!applyBackup(imported)) {
         showToast('Geçersiz yedek dosyası');
       }
     } catch (err) {
@@ -2494,6 +2573,23 @@ function handleRestoreJSON(e) {
   };
   reader.readAsText(file);
   e.target.value = ''; // aynı dosya tekrar seçilebilsin
+}
+
+async function restoreEncryptedBackup() {
+  if (backupBusy || !pendingEncBackup) return;
+  const pass = document.getElementById('restorePass').value;
+  if (!pass) return setBackupMsg('restoreMsg', 'Önce şifreyi gir');
+  if (!window.crypto?.subtle) return setBackupMsg('restoreMsg', 'Bu bağlantıda şifreli yedek açılamıyor (https gerekir)');
+  const file = pendingEncBackup;
+  backupBusy = true;
+  setBackupMsg('restoreMsg', 'Açılıyor...', true);
+  try {
+    const imported = await decryptBackup(file, pass);
+    if (file !== pendingEncBackup) return; // beklerken pencere kapatıldı veya başka dosya seçildi
+    if (!applyBackup(imported)) setBackupMsg('restoreMsg', 'Geçersiz yedek dosyası');
+  } catch (e) {
+    if (file === pendingEncBackup) setBackupMsg('restoreMsg', 'Şifre yanlış veya dosya bozuk. Kayıtlarına dokunulmadı.');
+  } finally { backupBusy = false; }
 }
 
 // Tarih aralığı için günlük USD/TRY: gün -> kur
@@ -2673,7 +2769,15 @@ function bindEvents() {
     document.getElementById('backupModal').classList.remove('hidden');
     refreshWorkerStatusUI();
   });
-  document.getElementById('btnCloseBackupModal').addEventListener('click', () => document.getElementById('backupModal').classList.add('hidden'));
+  document.getElementById('btnCloseBackupModal').addEventListener('click', () => {
+    resetBackupForm();
+    document.getElementById('backupModal').classList.add('hidden');
+  });
+  document.getElementById('backupEncToggle').addEventListener('click', toggleBackupEncryption);
+  document.getElementById('btnRestoreEnc').addEventListener('click', restoreEncryptedBackup);
+  document.getElementById('restorePass').addEventListener('keydown', e => { if (e.key === 'Enter') restoreEncryptedBackup(); });
+  ['backupPass1', 'backupPass2'].forEach(id => document.getElementById(id).addEventListener('input', () => setBackupMsg('backupMsg', '')));
+  document.getElementById('restorePass').addEventListener('input', () => setBackupMsg('restoreMsg', ''));
   document.getElementById('btnSaveWorkerUrl')?.addEventListener('click', testAndSaveWorkerUrl);
   document.getElementById('btnCopyWorkerCode')?.addEventListener('click', copyWorkerCodeToClipboard);
   document.getElementById('btnDownloadJSON').addEventListener('click', downloadBackupJSON);

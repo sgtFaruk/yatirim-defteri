@@ -1,5 +1,16 @@
 # Güncellemeler
 
+## v40 — 27 Aralık 2026
+
+### Güvenlik
+- Kütüphaneler (Tailwind, Chart.js, jsPDF, Tesseract) ve yazı tipleri artık uygulamanın içinden yükleniyor (`vendor/`). Başka sitelerden kod indirilmiyor.
+- İçerik güvenlik kuralı eklendi: yalnızca uygulamanın kendi kodu çalışır, yalnızca izinli fiyat/logo adreslerine bağlanılır. Özel Bulut Worker adresi `*.workers.dev` olmalıdır.
+- Kullanılmayan iki aracı site (corsproxy.io, allorigins.win) koddan kaldırıldı.
+
+### Şifreli Yedek
+- Yedek dosyası şifreyle korunabilir (varsayılan açık, en az 8 karakter). Dosya şifresiz okunamaz; şifre unutulursa açılamaz.
+- Yanlış şifrede veya bozuk dosyada mevcut kayıtlara dokunulmaz. Eski şifresiz yedekler açılmaya devam eder.
+
 ## v39 — 27 Aralık 2026
 
 ### Uygulama Kilidi

@@ -38,7 +38,7 @@ function loadTesseractScript() {
   if (tesseractLoader) return tesseractLoader;
   tesseractLoader = new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    s.src = 'vendor/tesseract/tesseract.min.js';
     s.onload = () => resolve(window.Tesseract);
     s.onerror = () => { tesseractLoader = null; s.remove(); reject(new Error('Tesseract.js yüklenemedi')); };
     document.head.appendChild(s);
@@ -767,6 +767,10 @@ let qaWorker = null;
 function getQaWorker() {
   if (!qaWorker) {
     qaWorker = loadTesseractScript().then(T => T.createWorker(['tur', 'eng'], 1, {
+      // Okuma motoru uygulamanın içinden yüklenir; yalnızca dil verisi (kod değil) dışarıdan iner
+      workerPath: new URL('vendor/tesseract/worker.min.js', document.baseURI).href,
+      corePath: new URL('vendor/tesseract', document.baseURI).href,
+      workerBlobURL: false,
       logger: m => { if (m.status === 'recognizing text') setQaProgress(true, 'Dekont okunuyor...', 35 + (m.progress || 0) * 55); }
     }));
     qaWorker.catch(() => { qaWorker = null; }); // bağlantı gelince yeniden denenebilsin

@@ -2,24 +2,38 @@
 <html lang="tr" class="dark">
 <head>
   <meta charset="UTF-8" />
+  <!-- GÜVENLİK KURALI: yalnızca uygulamanın kendi kodu çalışır, yalnızca bu adreslere bağlanılır.
+       Yeni bir fiyat/logo kaynağı eklenirse adresi buraya da yazılmalıdır. Sayfa içi script yazılmaz (js/ altına dosya). -->
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src 'self';
+    worker-src 'self';
+    style-src 'self' 'unsafe-inline';
+    font-src 'self';
+    img-src 'self' data: blob: https://assets.parqet.com https://cdn.jsdelivr.net https://eodhd.com https://www.google.com https://*.gstatic.com https://raw.githubusercontent.com https://financialmodelingprep.com https://flagcdn.com https://*.coingecko.com;
+    connect-src 'self' https://*.workers.dev https://open.er-api.com https://api.frankfurter.dev https://cdn.jsdelivr.net https://data-api.binance.vision https://www.okx.com https://api.coingecko.com https://api.coinpaprika.com https://api.worldbank.org https://generativelanguage.googleapis.com;
+    object-src 'none';
+    frame-src 'none';
+    base-uri 'none';
+    form-action 'self';
+  " />
+  <meta name="referrer" content="no-referrer" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0b0e14" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Yatırım Defteri — Canlı Portföy & Z-Raporu</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="vendor/tailwind-3.4.17.js"></script>
+  <script src="vendor/chart-4.4.7.umd.min.js"></script>
+  <script src="vendor/jspdf-2.5.1.umd.min.js"></script>
+  <script src="vendor/jspdf-autotable-3.5.31.min.js"></script>
+  <link rel="stylesheet" href="vendor/fonts/fonts.css" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon-512.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <link rel="stylesheet" href="css/app.css?v=39" />
+  <link rel="stylesheet" href="css/app.css?v=40" />
 </head>
 <body class="pb-28 min-h-screen select-none">
 
@@ -48,16 +62,7 @@
       </svg>
     </div>
   </div>
-  <script>
-    try {
-      if (sessionStorage.getItem('yd_intro_shown') === '1') {
-        var _s = document.getElementById('appIntroSplash');
-        if (_s) _s.remove();
-      } else {
-        sessionStorage.setItem('yd_intro_shown', '1');
-      }
-    } catch (e) {}
-  </script>
+  <script src="js/boot.js?v=40"></script>
 
   <!-- UYGULAMA KİLİDİ: introdan sonra gelir (js/lock.js) -->
   <div id="lockScreen" class="lock-screen" role="dialog" aria-modal="true" aria-label="Uygulama kilidi">
@@ -94,17 +99,6 @@
       </div>
     </div>
   </div>
-  <script>
-    // Kilit açıksa portföy ekrana hiç çizilmeden kapatılır
-    try {
-      if (sessionStorage.getItem('yd_wipe') === '1') {
-        ['yatirim_defteri_v1', 'portfoy_pro_v6', 'yatirim_defteri_kilit', 'yatirim_defteri_gemini_key'].forEach(function (k) { localStorage.removeItem(k); });
-        sessionStorage.removeItem('yd_wipe');
-        indexedDB.deleteDatabase('yatirim_defteri_gecmis');
-      }
-      if (localStorage.getItem('yatirim_defteri_kilit')) document.documentElement.classList.add('yd-locked');
-    } catch (e) {}
-  </script>
 
   <!-- ÜST BAR (375px mobil taşmasız) -->
   <header class="sticky top-0 z-30 bg-[#0b0e14]/95 backdrop-blur border-b border-[#1e2636] px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
@@ -1033,9 +1027,19 @@
         <span>Son Yedek Tarihi:</span>
         <span id="lastBackupDateLabel" class="mono text-slate-200">Henüz alınmadı</span>
       </div>
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <span class="font-semibold text-slate-300">Yedeği şifrele</span>
+        <button type="button" id="backupEncToggle" role="switch" aria-checked="true" aria-label="Yedeği şifrele" class="lock-switch"></button>
+      </div>
+      <div id="backupPassBox" class="space-y-2 text-xs">
+        <input type="password" id="backupPass1" autocomplete="new-password" aria-label="Yedek şifresi" aria-describedby="backupMsg" placeholder="Yedek şifresi (en az 8 karakter)" class="w-full px-3 py-2 rounded-xl" />
+        <input type="password" id="backupPass2" autocomplete="new-password" aria-label="Yedek şifresi tekrar" aria-describedby="backupMsg" placeholder="Şifreyi tekrar yaz" class="w-full px-3 py-2 rounded-xl" />
+        <p class="text-[11px] text-slate-400">Bu şifre unutulursa yedek açılamaz. Kilit ekranı şifrenden ayrıdır.</p>
+      </div>
       <button type="button" id="btnDownloadJSON" class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold">
         Tam Yedek İndir (.json)
       </button>
+      <div id="backupMsg" class="text-[11px] empty:hidden" aria-live="polite"></div>
 
       <!-- UYGULAMA KİLİDİ AYARLARI -->
       <div class="pt-2 border-t border-[#1e2636] space-y-2.5 text-xs">
@@ -1064,6 +1068,12 @@
       <div class="pt-2 border-t border-[#1e2636] space-y-1.5">
         <label class="text-xs font-semibold text-slate-300 block">JSON Yedekten Geri Yükle</label>
         <input type="file" id="restoreJsonInput" accept=".json,application/json" class="w-full text-xs p-2 rounded-xl" />
+        <div id="restoreEncBox" class="hidden space-y-2 text-xs pt-1">
+          <p id="restoreEncInfo" class="text-[11px] text-slate-400"></p>
+          <input type="password" id="restorePass" autocomplete="off" aria-label="Yedeğin şifresi" aria-describedby="restoreMsg" placeholder="Yedek şifresi" class="w-full px-3 py-2 rounded-xl" />
+          <button type="button" id="btnRestoreEnc" class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold">Yedeği aç ve geri yükle</button>
+          <div id="restoreMsg" class="text-[11px]" aria-live="polite"></div>
+        </div>
       </div>
       <div class="pt-2 border-t border-[#1e2636] space-y-1.5">
         <label class="text-xs font-semibold text-emerald-400 block">Toplu CSV İçe Aktarma</label>
@@ -1126,10 +1136,10 @@
 
   <div id="toast" class="w-max max-w-[92vw] text-center fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
-<script src="js/providers.js?v=39"></script>
-<script src="js/app.js?v=39"></script>
-<script src="js/growth.js?v=39"></script>
-<script src="js/quickadd.js?v=39"></script>
-<script src="js/lock.js?v=39"></script>
+<script src="js/providers.js?v=40"></script>
+<script src="js/app.js?v=40"></script>
+<script src="js/growth.js?v=40"></script>
+<script src="js/quickadd.js?v=40"></script>
+<script src="js/lock.js?v=40"></script>
 </body>
 </html>
