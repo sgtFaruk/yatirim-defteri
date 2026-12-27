@@ -33,7 +33,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <link rel="stylesheet" href="css/app.css?v=40" />
+  <link rel="stylesheet" href="css/app.css?v=41" />
 </head>
 <body class="pb-28 min-h-screen select-none">
 
@@ -62,7 +62,7 @@
       </svg>
     </div>
   </div>
-  <script src="js/boot.js?v=40"></script>
+  <script src="js/boot.js?v=41"></script>
 
   <!-- UYGULAMA KİLİDİ: introdan sonra gelir (js/lock.js) -->
   <div id="lockScreen" class="lock-screen" role="dialog" aria-modal="true" aria-label="Uygulama kilidi">
@@ -1020,7 +1020,7 @@
   <div id="backupModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-3">
     <div class="card w-full max-w-md p-4 space-y-3.5 max-h-[90vh] overflow-y-auto shadow-2xl">
       <div class="flex items-center justify-between pb-2 border-b border-[#1e2636]">
-        <div class="text-sm font-bold">Yedekleme & Toplu Veri Aktarımı</div>
+        <div id="backupModalTitle" class="text-sm font-bold">Yedekleme & Toplu Veri Aktarımı</div>
         <button type="button" id="btnCloseBackupModal" class="p-1.5 rounded-lg bg-[#0d1117] text-slate-400 hover:text-white">✕</button>
       </div>
       <div class="text-xs text-slate-400 flex items-center justify-between">
@@ -1084,8 +1084,8 @@
         </button>
       </div>
 
-      <!-- 7/24 BULUT CANLI VERİ (CLOUDFLARE WORKER) -->
-      <div class="pt-3 border-t border-[#1e2636] space-y-2">
+      <!-- 7/24 BULUT CANLI VERİ (CLOUDFLARE WORKER): gizli; pencere başlığına 5 kez dokununca görünür -->
+      <div id="workerSection" class="hidden pt-3 border-t border-[#1e2636] space-y-2">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-semibold text-blue-400">7/24 Bulut Canlı Veri (Telefon PWA)</span>
           <span id="workerStatusBadge" class="text-[10px] px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 mono">Yerel Sunucu</span>
@@ -1136,10 +1136,10 @@
 
   <div id="toast" class="w-max max-w-[92vw] text-center fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
-<script src="js/providers.js?v=40"></script>
-<script src="js/app.js?v=40"></script>
-<script src="js/growth.js?v=40"></script>
-<script src="js/quickadd.js?v=40"></script>
-<script src="js/lock.js?v=40"></script>
+<script src="js/providers.js?v=41"></script>
+<script src="js/app.js?v=41"></script>
+<script src="js/growth.js?v=41"></script>
+<script src="js/quickadd.js?v=41"></script>
+<script src="js/lock.js?v=41"></script>
 </body>
 </html>

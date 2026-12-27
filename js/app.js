@@ -2767,11 +2767,21 @@ function bindEvents() {
 
   document.getElementById('btnOpenBackup').addEventListener('click', () => {
     document.getElementById('backupModal').classList.remove('hidden');
+    document.getElementById('workerSection').classList.add('hidden');
     refreshWorkerStatusUI();
   });
   document.getElementById('btnCloseBackupModal').addEventListener('click', () => {
     resetBackupForm();
     document.getElementById('backupModal').classList.add('hidden');
+  });
+  // Bulut Worker ayarı ekranda görünmez: başlığa 2 sn içinde 5 dokunuş açar, pencere yeniden açılınca gizlenir
+  let titleTaps = [];
+  document.getElementById('backupModalTitle').addEventListener('click', () => {
+    const now = Date.now();
+    titleTaps = [...titleTaps.filter(t => now - t < 2000), now];
+    if (titleTaps.length < 5) return;
+    titleTaps = [];
+    document.getElementById('workerSection').classList.toggle('hidden');
   });
   document.getElementById('backupEncToggle').addEventListener('click', toggleBackupEncryption);
   document.getElementById('btnRestoreEnc').addEventListener('click', restoreEncryptedBackup);

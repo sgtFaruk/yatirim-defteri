@@ -1,5 +1,10 @@
 # Güncellemeler
 
+## v41 — 27 Aralık 2026
+
+### Bulut Ayarı
+- Bulut Worker bölümü yedekleme penceresinde artık görünmez; pencere başlığına art arda 5 kez dokununca açılır.
+
 ## v40 — 27 Aralık 2026
 
 ### Güvenlik
