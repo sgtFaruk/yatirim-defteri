@@ -1053,8 +1053,8 @@ async function confirmQaSave() {
 
   saveState();
   // Yeni varlığın canlı fiyatını hemen tazele
-  if (category === 'US' || (category === 'BIST' && symbol.endsWith('.IS'))) {
-    fetchStockQuote(symbol).then(() => { saveState(); renderAll(); });
+  if (category === 'US' || category === 'TOKENIZED' || (category === 'BIST' && symbol.endsWith('.IS'))) {
+    fetchStockQuote(symbol, category).then(() => { saveState(); renderAll(); });
   } else if (category === 'CRYPTO') {
     refreshCryptoPrices([symbol]).then(() => { saveState(); renderAll(); });
   }

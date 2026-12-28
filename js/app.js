@@ -222,8 +222,8 @@ function tokenizedUnderlying(symbol) {
   const s = String(symbol || '').toUpperCase().trim();
   if (!s) return s;
   if (TOKENIZED_SPECIAL_UNDERLYING[s]) return TOKENIZED_SPECIAL_UNDERLYING[s];
-  if (/^[A-Z]{2,5}ON$/.test(s)) return s.slice(0, -2); // Ondo Stocks: NVDAon -> NVDA
-  if (/^[A-Z]{2,5}X$/.test(s)) return s.slice(0, -1);  // xStocks: NVDAx -> NVDA
+  if (/^[A-Z]{1,5}ON$/.test(s)) return s.slice(0, -2); // Ondo Stocks: NVDAon -> NVDA, Von -> V
+  if (/^[A-Z]{1,5}X$/.test(s)) return s.slice(0, -1);  // xStocks: NVDAx -> NVDA, Vx -> V
   if (/^[A-Z]{2,5}B$/.test(s)) return s.slice(0, -1);  // Binance bStocks: NVDAB -> NVDA
   if (/^B[A-Z]{2,5}$/.test(s)) return s.slice(1);      // Backed bTokens: bNVDA -> NVDA
   return s;
@@ -235,9 +235,10 @@ function isTokenizedSymbol(rawInput) {
   if (!up) return false;
   if (TOKENIZED_SPECIAL_UNDERLYING[up]) return true;
   if (LOCAL_CATALOG.some(a => a.s === up && a.c === 'TOKENIZED')) return true;
-  // Kullanıcı NVDAx, VTIon, bNVDA gibi tipik tokenize biçimi yazdıysa tanı
-  if (/^[A-Z]{2,5}x$/.test(raw)) return true;
-  if (/^[A-Z]{2,5}on$/.test(raw)) return true;
+  if (LOCAL_CATALOG.some(a => a.s === up && a.c !== 'TOKENIZED')) return false;
+  // Kullanıcı NVDAx, VTIon, Von, bNVDA gibi tipik tokenize biçimi yazdıysa tanı
+  if (/^[A-Z]{1,5}x$/.test(raw)) return true;
+  if (/^[A-Z]{1,5}on$/.test(raw)) return true;
   if (/^b[A-Z]{2,5}$/.test(raw)) return true;
   // Büyük/küçük harf fark etmeksizin dayanak ABD hisse/ETF + ON/X/B eki varsa tanı
   const base = tokenizedUnderlying(up);
