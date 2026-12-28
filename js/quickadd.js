@@ -57,7 +57,7 @@ async function parseWithGeminiVision(dataUrl, mime, apiKey) {
 Görseldeki yatırım işlemini oku ve YALNIZCA geçerli bir JSON nesnesi döndür:
 {
   "symbol": "Ticker (ABD: AAPL, VOO; BIST: THYAO.IS; TEFAS fonu: 3 harfli kod, TTE; Kripto: BTC; Gram Altın: GAU; Ons Altın: XAU; Gümüş: XAG; Döviz: USD, EUR)",
-  "category": "US | BIST | CRYPTO | METAL | FOREX",
+  "category": "US | TOKENIZED | BIST | CRYPTO | METAL | FOREX",
   "type": "BUY | SELL | DIVIDEND",
   "currency": "TRY | USD | EUR",
   "date": "YYYY-MM-DD",
@@ -113,7 +113,7 @@ function checkGeminiResult(o) {
   const num = v => Math.max(0, parseLocaleNum(v));
   const pick = (v, list) => (list.includes(v) ? v : '');
   let symbol = String(o.symbol || '').trim().toUpperCase();
-  const category = pick(o.category, ['US', 'BIST', 'CRYPTO', 'METAL', 'FOREX']) || 'US';
+  const category = pick(o.category, ['US', 'TOKENIZED', 'BIST', 'CRYPTO', 'METAL', 'FOREX']) || 'US';
   if (category === 'CRYPTO') symbol = symbol.replace(/[-/_]?(USDT|USDC|TRY|TL|USD)$/, m => (m === symbol ? m : ''));
   if (category === 'BIST' && /^[A-Z]{4,6}$/.test(symbol)) symbol += '.IS';
   if (!symbol) warn('symbol', 'Sembol bulunamadı, elle yaz');
@@ -905,7 +905,9 @@ function fillQaResultCard(parsed, rawText, engine) {
   const set = (id, v) => { document.getElementById(id).value = v; };
   document.getElementById('qaParsedSourceTag').textContent = engine;
   set('qaSymbol', (parsed.symbol || '').toUpperCase());
-  set('qaCategory', ['US', 'BIST', 'CRYPTO', 'METAL', 'FOREX'].includes(parsed.category) ? parsed.category : 'US');
+  const rawCat = ['US', 'TOKENIZED', 'BIST', 'CRYPTO', 'METAL', 'FOREX'].includes(parsed.category) ? parsed.category : 'US';
+  const effCat = typeof isTokenizedSymbol === 'function' && isTokenizedSymbol(parsed.symbol || '') ? 'TOKENIZED' : rawCat;
+  set('qaCategory', effCat);
   set('qaType', ['BUY', 'SELL', 'DIVIDEND'].includes(parsed.type) ? parsed.type : 'BUY');
   set('qaCurrency', ['TRY', 'USD', 'EUR'].includes(parsed.currency) ? parsed.currency : 'TRY');
   set('qaDate', parsed.date || localDateStr());

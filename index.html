@@ -29,10 +29,10 @@
   <script src="vendor/jspdf-autotable-3.5.31.min.js"></script>
   <link rel="stylesheet" href="vendor/fonts/fonts.css" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=45" />
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=45" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=46" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=46" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <link rel="stylesheet" href="css/app.css?v=45" />
+  <link rel="stylesheet" href="css/app.css?v=46" />
 </head>
 <body class="pb-28 min-h-screen select-none">
 
@@ -61,7 +61,7 @@
       </svg>
     </div>
   </div>
-  <script src="js/boot.js?v=45"></script>
+  <script src="js/boot.js?v=46"></script>
 
   <!-- UYGULAMA KİLİDİ: introdan sonra gelir (js/lock.js) -->
   <div id="lockScreen" class="lock-screen" role="dialog" aria-modal="true" aria-label="Uygulama kilidi">
@@ -370,10 +370,14 @@
 
         <!-- HEDEF ORAN DÜZENLEYİCİ -->
         <div id="targetEditorPanel" class="hidden mt-3 pt-3 border-t border-[#1e2636] space-y-2 text-xs">
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-3 gap-2 items-end">
             <div>
               <label class="text-slate-400 block mb-1">ABD Hisse / ETF (%)</label>
               <input type="number" id="target-US" min="0" max="100" class="target-input w-full px-2 py-1.5 rounded-lg mono" />
+            </div>
+            <div>
+              <label class="text-slate-400 block mb-1">Tokenize Hisse (%)</label>
+              <input type="number" id="target-TOKENIZED" min="0" max="100" class="target-input w-full px-2 py-1.5 rounded-lg mono" />
             </div>
             <div>
               <label class="text-slate-400 block mb-1">BİST Hisse / TEFAS Fon (%)</label>
@@ -416,6 +420,7 @@
         <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-xs font-medium min-w-0 flex-1" id="categoryFilterBar">
           <button type="button" data-cat="ALL" class="cat-pill px-3 py-1.5 rounded-lg bg-blue-600 text-white whitespace-nowrap">Tümü</button>
           <button type="button" data-cat="US" class="cat-pill px-3 py-1.5 rounded-lg bg-[#131822] text-slate-400 border border-[#1e2636] whitespace-nowrap">ABD Hisse / ETF</button>
+          <button type="button" data-cat="TOKENIZED" class="cat-pill px-3 py-1.5 rounded-lg bg-[#131822] text-slate-400 border border-[#1e2636] whitespace-nowrap">Tokenize Hisse / ETF</button>
           <button type="button" data-cat="BIST" class="cat-pill px-3 py-1.5 rounded-lg bg-[#131822] text-slate-400 border border-[#1e2636] whitespace-nowrap">BİST Hisse / TEFAS Fon</button>
           <button type="button" data-cat="CRYPTO" class="cat-pill px-3 py-1.5 rounded-lg bg-[#131822] text-slate-400 border border-[#1e2636] whitespace-nowrap">Kripto</button>
           <button type="button" data-cat="METAL" class="cat-pill px-3 py-1.5 rounded-lg bg-[#131822] text-slate-400 border border-[#1e2636] whitespace-nowrap">Kıymetli Madenler</button>
@@ -679,6 +684,7 @@
             <label class="text-[11px] text-slate-400 block mb-1">Kategori</label>
             <select id="qaCategory" class="w-full px-3 py-2 rounded-xl">
               <option value="US">ABD Hisse / ETF</option>
+              <option value="TOKENIZED">Tokenize Hisse / ETF</option>
               <option value="BIST">BİST Hisse / TEFAS Fon</option>
               <option value="CRYPTO">Kripto</option>
               <option value="METAL">Kıymetli Madenler</option>
@@ -1143,10 +1149,10 @@
 
   <div id="toast" class="w-max max-w-[92vw] text-center fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
-<script src="js/providers.js?v=45"></script>
-<script src="js/app.js?v=45"></script>
-<script src="js/growth.js?v=45"></script>
-<script src="js/quickadd.js?v=45"></script>
-<script src="js/lock.js?v=45"></script>
+<script src="js/providers.js?v=46"></script>
+<script src="js/app.js?v=46"></script>
+<script src="js/growth.js?v=46"></script>
+<script src="js/quickadd.js?v=46"></script>
+<script src="js/lock.js?v=46"></script>
 </body>
 </html>

@@ -71,7 +71,66 @@ const LOCAL_CATALOG = [
   { s: 'USD', n: 'Amerikan Doları', c: 'FOREX', k: 'dolar doviz nakit' },
   { s: 'EUR', n: 'Euro', c: 'FOREX', k: 'euro avro doviz' },
   { s: 'GBP', n: 'İngiliz Sterlini', c: 'FOREX', k: 'sterlin pound doviz' },
-  { s: 'CHF', n: 'İsviçre Frangı', c: 'FOREX', k: 'frank isvicre doviz' }
+  { s: 'CHF', n: 'İsviçre Frangı', c: 'FOREX', k: 'frank isvicre doviz' },
+  // Tokenize Hisse / ETF — xStocks (Backed / xstocks.fi)
+  { s: 'NVDAX', n: 'NVIDIA xStock (xStocks)', c: 'TOKENIZED', k: 'xstocks tokenize nvidia nvda hisse' },
+  { s: 'AAPLX', n: 'Apple xStock (xStocks)', c: 'TOKENIZED', k: 'xstocks tokenize apple aapl hisse' },
+  { s: 'TSLAX', n: 'Tesla xStock (xStocks)', c: 'TOKENIZED', k: 'xstocks tokenize tesla tsla hisse' },
+  { s: 'SPYX', n: 'SPDR S&P 500 xStock (xStocks)', c: 'TOKENIZED', k: 'xstocks tokenize spy sp500 etf' },
+  { s: 'QQQX', n: 'Invesco QQQ xStock (xStocks)', c: 'TOKENIZED', k: 'xstocks tokenize qqq nasdaq etf' },
+  { s: 'MSFTX', n: 'Microsoft xStock (xStocks)', c: 'TOKENIZED', k: 'xstocks tokenize microsoft msft hisse' },
+  { s: 'AMZNX', n: 'Amazon xStock (xStocks)', c: 'TOKENIZED', k: 'xstocks tokenize amazon amzn hisse' },
+  { s: 'GOOGLX', n: 'Alphabet xStock (xStocks)', c: 'TOKENIZED', k: 'xstocks tokenize google alphabet googl hisse' },
+  { s: 'METAX', n: 'Meta Platforms xStock (xStocks)', c: 'TOKENIZED', k: 'xstocks tokenize meta facebook hisse' },
+  { s: 'COINX', n: 'Coinbase xStock (xStocks)', c: 'TOKENIZED', k: 'xstocks tokenize coinbase coin hisse' },
+  { s: 'MSTRX', n: 'Strategy (MSTR) xStock (xStocks)', c: 'TOKENIZED', k: 'xstocks tokenize microstrategy mstr hisse' },
+  { s: 'HOODX', n: 'Robinhood xStock (xStocks)', c: 'TOKENIZED', k: 'xstocks tokenize robinhood hood hisse' },
+  { s: 'NFLXX', n: 'Netflix xStock (xStocks)', c: 'TOKENIZED', k: 'xstocks tokenize netflix nflx hisse' },
+  { s: 'PLTRX', n: 'Palantir xStock (xStocks)', c: 'TOKENIZED', k: 'xstocks tokenize palantir pltr hisse' },
+  { s: 'GLDX', n: 'SPDR Gold xStock (xStocks)', c: 'TOKENIZED', k: 'xstocks tokenize altin gold gld etf' },
+  { s: 'SLVX', n: 'iShares Silver xStock (xStocks)', c: 'TOKENIZED', k: 'xstocks tokenize gumus silver slv etf' },
+  // Tokenize Hisse / ETF — Ondo Stocks (ondo.finance/ondo-stocks)
+  { s: 'NVDAON', n: 'NVIDIA (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize nvidia nvda hisse' },
+  { s: 'AAPLON', n: 'Apple (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize apple aapl hisse' },
+  { s: 'TSLAON', n: 'Tesla (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize tesla tsla hisse' },
+  { s: 'SPYON', n: 'SPDR S&P 500 ETF (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize spy sp500 etf' },
+  { s: 'QQQON', n: 'Invesco QQQ ETF (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize qqq nasdaq etf' },
+  { s: 'VOOON', n: 'Vanguard S&P 500 ETF (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize voo sp500 etf' },
+  { s: 'VTION', n: 'Vanguard Total Stock Market (Ondo)', c: 'TOKENIZED', k: 'ondo tokenize vti vanguard etf' },
+  { s: 'IVVON', n: 'iShares Core S&P 500 (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize ivv sp500 etf' },
+  { s: 'SCHDON', n: 'Schwab US Dividend ETF (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize schd temettu etf' },
+  { s: 'QQQMON', n: 'Invesco NASDAQ 100 ETF (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize qqqm nasdaq etf' },
+  { s: 'SMHON', n: 'VanEck Semiconductor ETF (Ondo)', c: 'TOKENIZED', k: 'ondo tokenize smh cip etf' },
+  { s: 'SGOVON', n: 'iShares 0-3M Treasury ETF (Ondo)', c: 'TOKENIZED', k: 'ondo tokenize sgov hazine yedek akce etf' },
+  { s: 'BILON', n: 'SPDR 1-3M T-Bill ETF (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize bil hazine yedek akce etf' },
+  { s: 'IBITON', n: 'iShares Bitcoin Trust (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize ibit bitcoin etf' },
+  { s: 'MSFTON', n: 'Microsoft (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize microsoft msft hisse' },
+  { s: 'AMZNON', n: 'Amazon (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize amazon amzn hisse' },
+  { s: 'GOOGLON', n: 'Alphabet (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize google alphabet googl hisse' },
+  { s: 'METAON', n: 'Meta Platforms (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize meta hisse' },
+  { s: 'COINON', n: 'Coinbase (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize coinbase coin hisse' },
+  { s: 'MSTRON', n: 'Strategy (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize microstrategy mstr hisse' },
+  { s: 'GLDON', n: 'SPDR Gold ETF (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize altin gold gld etf' },
+  { s: 'SLVON', n: 'iShares Silver ETF (Ondo Stocks)', c: 'TOKENIZED', k: 'ondo tokenize gumus silver slv etf' },
+  { s: 'TLTON', n: 'iShares 20+ Year Treasury (Ondo)', c: 'TOKENIZED', k: 'ondo tokenize tlt tahvil etf' },
+  // Tokenize Hisse / ETF — Binance bStocks & Backed bTokens
+  { s: 'NVDAB', n: 'NVIDIA bStock (Binance)', c: 'TOKENIZED', k: 'binance bstock bstocks tokenize nvidia nvda hisse' },
+  { s: 'AAPLB', n: 'Apple bStock (Binance)', c: 'TOKENIZED', k: 'binance bstock bstocks tokenize apple aapl hisse' },
+  { s: 'TSLAB', n: 'Tesla bStock (Binance)', c: 'TOKENIZED', k: 'binance bstock bstocks tokenize tesla tsla hisse' },
+  { s: 'MSFTB', n: 'Microsoft bStock (Binance)', c: 'TOKENIZED', k: 'binance bstock bstocks tokenize microsoft msft hisse' },
+  { s: 'AMZNB', n: 'Amazon bStock (Binance)', c: 'TOKENIZED', k: 'binance bstock bstocks tokenize amazon amzn hisse' },
+  { s: 'GOOGLB', n: 'Alphabet bStock (Binance)', c: 'TOKENIZED', k: 'binance bstock bstocks tokenize google googl hisse' },
+  { s: 'METAB', n: 'Meta bStock (Binance)', c: 'TOKENIZED', k: 'binance bstock bstocks tokenize meta hisse' },
+  { s: 'COINB', n: 'Coinbase bStock (Binance)', c: 'TOKENIZED', k: 'binance bstock bstocks tokenize coinbase coin hisse' },
+  { s: 'MSTRB', n: 'Strategy bStock (Binance)', c: 'TOKENIZED', k: 'binance bstock bstocks tokenize microstrategy mstr hisse' },
+  { s: 'SPYB', n: 'SPDR S&P 500 bStock (Binance)', c: 'TOKENIZED', k: 'binance bstock bstocks tokenize spy sp500 etf' },
+  { s: 'QQQB', n: 'Invesco QQQ bStock (Binance)', c: 'TOKENIZED', k: 'binance bstock bstocks tokenize qqq nasdaq etf' },
+  { s: 'BCSPX', n: 'Backed Core S&P 500 (bCSPX)', c: 'TOKENIZED', k: 'backed bstock bstocks tokenize sp500 cspx etf' },
+  { s: 'BIB01', n: 'Backed $ Treasury 0-1yr (bIB01)', c: 'TOKENIZED', k: 'backed bstock bstocks tokenize hazine ib01 yedek akce etf' },
+  { s: 'BNVDA', n: 'Backed NVIDIA (bNVDA)', c: 'TOKENIZED', k: 'backed bstock bstocks tokenize nvidia nvda hisse' },
+  { s: 'BAAPL', n: 'Backed Apple (bAAPL)', c: 'TOKENIZED', k: 'backed bstock bstocks tokenize apple aapl hisse' },
+  { s: 'BTSLA', n: 'Backed Tesla (bTSLA)', c: 'TOKENIZED', k: 'backed bstock bstocks tokenize tesla tsla hisse' },
+  { s: 'BCOIN', n: 'Backed Coinbase (bCOIN)', c: 'TOKENIZED', k: 'backed bstock bstocks tokenize coinbase coin hisse' }
 ];
 
 /* ================= DURUM YÖNETİMİ ================= */
@@ -91,7 +150,7 @@ let state = {
   cryptoIds: {},
   assetLogos: {},
   transactions: [],
-  targetWeights: { US: 40, BIST: 15, CRYPTO: 15, METAL: 20, FOREX: 10 },
+  targetWeights: { US: 40, TOKENIZED: 0, BIST: 15, CRYPTO: 15, METAL: 20, FOREX: 10 },
   alerts: {},
   inflationAnnualPct: 30.0,
   inflationMeta: { period: '', source: 'Otomatik' },
@@ -125,8 +184,9 @@ const INSTITUTION_GROUPS = [
     ]
   },
   {
-    group: 'Soğuk Cüzdan & Web3',
+    group: 'Soğuk Cüzdan, DEX & Web3',
     items: [
+      'Jupiter (DEX)', 'Uniswap (DEX)', 'Raydium (DEX)', '1inch (DEX)', 'Ondo Finance', 'Backed Finance',
       'Ledger', 'Trezor', 'MetaMask', 'Trust Wallet', 'Phantom', 'Rabby Wallet', 'Exodus', 'SafePal', 'OKX Wallet'
     ]
   },
@@ -145,6 +205,45 @@ const INSTITUTION_GROUPS = [
     items: ['Fiziki (Altın / Döviz / Kasa)', 'Diğer']
   }
 ];
+
+const TOKENIZED_SPECIAL_UNDERLYING = {
+  BCSPX: 'CSPX.L',
+  BIB01: 'IB01.L',
+  BIBTA: 'IBTA.L',
+  BERNA: 'ERNA.L',
+  BHIGH: 'HYG',
+  TENCENTB: '0700.HK',
+  'BRK.BX': 'BRK-B',
+  'BRK.BON': 'BRK-B'
+};
+
+// Tokenize Hisse / ETF (xStocks *x, Ondo *on, Binance *B, Backed b*) sembolünü dayanak hisse/ETF sembolüne çevirir
+function tokenizedUnderlying(symbol) {
+  const s = String(symbol || '').toUpperCase().trim();
+  if (!s) return s;
+  if (TOKENIZED_SPECIAL_UNDERLYING[s]) return TOKENIZED_SPECIAL_UNDERLYING[s];
+  if (/^[A-Z]{2,5}ON$/.test(s)) return s.slice(0, -2); // Ondo Stocks: NVDAon -> NVDA
+  if (/^[A-Z]{2,5}X$/.test(s)) return s.slice(0, -1);  // xStocks: NVDAx -> NVDA
+  if (/^[A-Z]{2,5}B$/.test(s)) return s.slice(0, -1);  // Binance bStocks: NVDAB -> NVDA
+  if (/^B[A-Z]{2,5}$/.test(s)) return s.slice(1);      // Backed bTokens: bNVDA -> NVDA
+  return s;
+}
+
+function isTokenizedSymbol(rawInput) {
+  const raw = String(rawInput || '').trim();
+  const up = raw.toUpperCase();
+  if (!up) return false;
+  if (TOKENIZED_SPECIAL_UNDERLYING[up]) return true;
+  if (LOCAL_CATALOG.some(a => a.s === up && a.c === 'TOKENIZED')) return true;
+  // Kullanıcı NVDAx, VTIon, bNVDA gibi tipik tokenize biçimi yazdıysa tanı
+  if (/^[A-Z]{2,5}x$/.test(raw)) return true;
+  if (/^[A-Z]{2,5}on$/.test(raw)) return true;
+  if (/^b[A-Z]{2,5}$/.test(raw)) return true;
+  // Büyük/küçük harf fark etmeksizin dayanak ABD hisse/ETF + ON/X/B eki varsa tanı
+  const base = tokenizedUnderlying(up);
+  if (base !== up && LOCAL_CATALOG.some(a => a.s === base && a.c === 'US')) return true;
+  return false;
+}
 
 function populatePlatformSelects() {
   const html = '<option value="">Belirtilmedi</option>' + INSTITUTION_GROUPS.map(g =>
@@ -531,11 +630,12 @@ function buildAssetLogoHTML(symbol, category, sizeClass = 'w-9 h-9') {
       urls.push(`https://www.google.com/s2/favicons?domain=${TEFAS_DOMAINS[cleanSym]}&sz=128`);
     }
   } else {
-    // ABD Hisse/ETF
+    // ABD Hisse/ETF veya Tokenize Hisse/ETF (dayanak hissenin orijinal logosu)
+    const logoSym = category === 'TOKENIZED' ? tokenizedUnderlying(cleanSym).replace(/\.[A-Z]+$/, '') : cleanSym;
     urls.push(
-      `https://assets.parqet.com/logos/symbol/${cleanSym}?format=png`,
-      `https://raw.githubusercontent.com/nvstly/icons/main/ticker_icons/${cleanSym}.png`,
-      `https://financialmodelingprep.com/image-stock/${cleanSym}.png`
+      `https://assets.parqet.com/logos/symbol/${logoSym}?format=png`,
+      `https://raw.githubusercontent.com/nvstly/icons/main/ticker_icons/${logoSym}.png`,
+      `https://financialmodelingprep.com/image-stock/${logoSym}.png`
     );
   }
 
@@ -700,22 +800,23 @@ async function doRefreshAllPrices(light = false) {
     const infTask = !light || Date.now() - _inflationAt > INFLATION_EVERY_MS
       ? fetchAutoInflation().then(v => { if (v) _inflationAt = Date.now(); }).catch(() => null) : null;
 
-    const symbolsToFetch = new Set(light ? [] : ['VOO', 'QQQM', 'NVDA', 'THYAO.IS', 'GC=F', 'SI=F']);
-    const isLiveStock = (sym, cat) => cat === 'US' || (cat === 'BIST' && sym.endsWith('.IS'));
+    const isLiveStock = (sym, cat) => cat === 'US' || cat === 'TOKENIZED' || (cat === 'BIST' && sym.endsWith('.IS'));
+    const stockFetchMap = new Map(); // sym -> category
+    if (!light) ['VOO', 'QQQM', 'NVDA', 'THYAO.IS', 'GC=F', 'SI=F'].forEach(s => stockFetchMap.set(s, s.endsWith('.IS') ? 'BIST' : 'US'));
     state.transactions.filter(wanted).forEach(t => {
-      if (isLiveStock(t.symbol, t.category)) symbolsToFetch.add(t.symbol);
-      else if (t.category === 'METAL' && METAL_YAHOO[t.symbol]) symbolsToFetch.add(METAL_YAHOO[t.symbol]);
+      if (isLiveStock(t.symbol, t.category)) stockFetchMap.set(t.symbol, t.category);
+      else if (t.category === 'METAL' && METAL_YAHOO[t.symbol]) stockFetchMap.set(METAL_YAHOO[t.symbol], 'METAL');
     });
     if (isLiveStock(ui.selectedAsset.symbol, ui.selectedAsset.category)) {
-      symbolsToFetch.add(ui.selectedAsset.symbol);
+      stockFetchMap.set(ui.selectedAsset.symbol, ui.selectedAsset.category);
     } else if (METAL_YAHOO[ui.selectedAsset.symbol]) {
-      symbolsToFetch.add(METAL_YAHOO[ui.selectedAsset.symbol]);
+      stockFetchMap.set(METAL_YAHOO[ui.selectedAsset.symbol], 'METAL');
     }
 
     // Hisseleri 4'erli gruplar halinde paralel çek
-    const list = [...symbolsToFetch];
+    const list = [...stockFetchMap.entries()];
     for (let i = 0; i < list.length; i += 4) {
-      await Promise.all(list.slice(i, i + 4).map(s => fetchStockQuote(s).then(p => { if (p) anyOk = true; }).catch(() => null)));
+      await Promise.all(list.slice(i, i + 4).map(([s, c]) => fetchStockQuote(s, c).then(p => { if (p) anyOk = true; }).catch(() => null)));
     }
     await Promise.all([cryptoTask, infTask]);
 
@@ -804,6 +905,8 @@ async function fetchAssetHistory(symbol, range, category) {
   let gramDiv = 1;
   if (category === 'CRYPTO') {
     ySym = symbol.includes('-') ? symbol : `${symbol}-USD`;
+  } else if (category === 'TOKENIZED') {
+    ySym = tokenizedUnderlying(symbol);
   } else if (category === 'METAL' || symbol === 'GAU' || symbol === 'XAU' || symbol === 'XAG' || symbol === 'XPT' || symbol === 'XPD') {
     if (symbol === 'GAU') { ySym = 'GC=F'; gramDiv = 31.1034768; }
     else if (symbol === 'XAU') { ySym = 'GC=F'; }
@@ -847,6 +950,7 @@ async function fetchHistoricalFx(dateStr) {
 async function fetchHistoricalClose(sym, cat, dateStr) {
   let ySym = sym;
   if (cat === 'METAL') ySym = METAL_YAHOO[sym];
+  else if (cat === 'TOKENIZED') ySym = tokenizedUnderlying(sym);
   else if (cat === 'CRYPTO') ySym = `${sym}-USD`;
   else if (cat === 'FOREX') {
     if (sym === 'USD') return { price: 1, curr: 'USD' };
@@ -934,7 +1038,8 @@ async function runMarketSearch() {
       (cgData?.coins || []).slice(0, 4).forEach(c => {
         const sym = (c.symbol || '').toUpperCase();
         if (sym && !combined.has(sym)) {
-          combined.set(sym, { symbol: sym, name: c.name, category: 'CRYPTO' });
+          const isTokCoin = isTokenizedSymbol(c.symbol || '') || /\b(ondo|xstock|xstocks|bstock|bstocks|backed|tokenized)\b/i.test(c.name || '');
+          combined.set(sym, { symbol: sym, name: c.name, category: isTokCoin ? 'TOKENIZED' : 'CRYPTO' });
           if (c.id) { state.cryptoIds = state.cryptoIds || {}; state.cryptoIds[sym] = state.cryptoIds[sym] || c.id; }
           if (c.large || c.thumb) { state.assetLogos = state.assetLogos || {}; state.assetLogos[sym] = c.large || c.thumb; }
         }
@@ -976,8 +1081,11 @@ function renderSearchList(items, qUpper) {
   `).join('');
 
   if (/^[A-Z0-9.-]{1,12}$/.test(qUpper) && !items.some(i => i.symbol === qUpper)) {
+    const rawIn = document.getElementById('marketSearchInput')?.value || qUpper;
     const isBist = qUpper.endsWith('.IS');
-    const autoCat = isBist ? 'BIST' : 'US';
+    const isTok = isTokenizedSymbol(rawIn);
+    const autoCat = isTok ? 'TOKENIZED' : isBist ? 'BIST' : 'US';
+    const catTag = isTok ? 'Tokenize Hisse / ETF' : 'Canlı piyasa fiyatını otomatik sorgula';
     html += `
       <button type="button" data-sym="${qUpper}" data-name="${qUpper}" data-cat="${autoCat}"
               class="search-result-btn w-full flex items-center justify-between p-2 rounded-lg bg-blue-950/30 hover:bg-blue-900/40 border border-blue-500/30 text-left">
@@ -985,7 +1093,7 @@ function renderSearchList(items, qUpper) {
           ${buildAssetLogoHTML(qUpper, autoCat, 'w-7 h-7')}
           <div>
             <div class="text-xs font-bold text-blue-300">"${qUpper}" Sembolünü Doğrudan Seç</div>
-            <div class="text-[11px] text-slate-400">Canlı piyasa fiyatını otomatik sorgula</div>
+            <div class="text-[11px] text-slate-400">${catTag}</div>
           </div>
         </div>
         <span class="text-[10px] px-2 py-0.5 rounded bg-blue-600 text-white">Seç</span>
@@ -1043,7 +1151,7 @@ function selectAsset(symbol, name, category) {
   ui.totalDriven = false;
   clearTimeout(ui.searchTimer);
   document.getElementById('tradeAssetTitle').textContent = `${symbol} — ${name}`;
-  const catNames = { US: 'ABD Hisse / ETF', BIST: 'BİST Hisse / TEFAS Fon', CRYPTO: 'Kripto', METAL: 'Kıymetli Madenler', FOREX: 'Döviz' };
+  const catNames = { US: 'ABD Hisse / ETF', TOKENIZED: 'Tokenize Hisse / ETF', BIST: 'BİST Hisse / TEFAS Fon', CRYPTO: 'Kripto', METAL: 'Kıymetli Madenler', FOREX: 'Döviz' };
   document.getElementById('tradeAssetCatLabel').textContent = catNames[category] || category;
 
   const logoWrap = document.getElementById('tradeAssetLogo');
@@ -1061,9 +1169,9 @@ function selectAsset(symbol, name, category) {
     setTradeCurrency('TRY');
   }
 
-  if (category === 'US' || (category === 'BIST' && symbol.endsWith('.IS'))) {
+  if (category === 'US' || category === 'TOKENIZED' || (category === 'BIST' && symbol.endsWith('.IS'))) {
     // Her seçimde canlı fiyat ve günlük değişimi tazele (Yahoo → CNBC)
-    fetchStockQuote(symbol).then(p => {
+    fetchStockQuote(symbol, category).then(p => {
       if (p && ui.selectedAsset.symbol === symbol) {
         saveState();
         syncTradePriceWithLive(!ui.userEditedPrice);
@@ -1501,7 +1609,7 @@ function renderAll() {
   let totalCostUSD = 0;
   let totalCostD = 0;
   const rateNow = displayRate();
-  const catTotals = { US: 0, BIST: 0, CRYPTO: 0, METAL: 0, FOREX: 0 };
+  const catTotals = { US: 0, TOKENIZED: 0, BIST: 0, CRYPTO: 0, METAL: 0, FOREX: 0 };
 
   holdings.forEach(h => {
     const liveUSD = currentPriceUSD(h);
@@ -1514,6 +1622,7 @@ function renderAll() {
     totalValUSD += h.valUSD;
     totalCostUSD += h.costUSD;
     totalCostD += h.costD;
+    h.displayCategory = h.category;
     if (catTotals[h.category] !== undefined) catTotals[h.category] += h.valUSD;
   });
 
@@ -1867,13 +1976,14 @@ document.getElementById('btnToggleMonthly').addEventListener('click', () => {
 });
 
 /* ================= KATEGORİ TANIMLARI ================= */
-const CAT_KEYS = ['US', 'BIST', 'CRYPTO', 'METAL', 'FOREX'];
+const CAT_KEYS = ['US', 'TOKENIZED', 'BIST', 'CRYPTO', 'METAL', 'FOREX'];
 const CAT_META = {
-  US:     { label: 'ABD Hisse / ETF',        short: 'ABD Hisse / ETF',        color: '#3b82f6' },
-  BIST:   { label: 'BİST Hisse / TEFAS Fon', short: 'BİST Hisse / TEFAS Fon', color: '#ec4899' },
-  CRYPTO: { label: 'Kripto',                 short: 'Kripto',                 color: '#8b5cf6' },
-  METAL:  { label: 'Kıymetli Madenler',      short: 'Kıymetli Madenler',      color: '#f59e0b' },
-  FOREX:  { label: 'Döviz',                  short: 'Döviz',                  color: '#10b981' }
+  US:        { label: 'ABD Hisse / ETF',        short: 'ABD Hisse / ETF',        color: '#3b82f6' },
+  TOKENIZED: { label: 'Tokenize Hisse / ETF',   short: 'Tokenize Hisse / ETF',   color: '#06b6d4' },
+  BIST:      { label: 'BİST Hisse / TEFAS Fon', short: 'BİST Hisse / TEFAS Fon', color: '#ec4899' },
+  CRYPTO:    { label: 'Kripto',                 short: 'Kripto',                 color: '#8b5cf6' },
+  METAL:     { label: 'Kıymetli Madenler',      short: 'Kıymetli Madenler',      color: '#f59e0b' },
+  FOREX:     { label: 'Döviz',                  short: 'Döviz',                  color: '#10b981' }
 };
 const ALLOC_FRIENDLY_NAMES = {
   GAU: 'Gram Altın',
@@ -1920,7 +2030,8 @@ function renderAllocation(catTotals, totalValUSD, holdings = []) {
       const label = (h.category === 'METAL' || h.category === 'FOREX')
         ? (friendly || h.name || cleanSym)
         : cleanSym;
-      const catMeta = CAT_META[h.category];
+      const effCat = h.displayCategory || h.category;
+      const catMeta = CAT_META[effCat];
       return {
         key: h.symbol,
         label,
@@ -1930,7 +2041,7 @@ function renderAllocation(catTotals, totalValUSD, holdings = []) {
         color: ASSET_PALETTE[i],
         valUSD: h.valUSD,
         symbol: h.symbol,
-        category: h.category
+        category: effCat
       };
     });
     if (rest > 0) slices.push({ key: 'OTHER', label: 'Diğer', color: ASSET_PALETTE[7], valUSD: rest });
@@ -2049,8 +2160,8 @@ function calculateRebalance(catTotals, totalValUSD) {
   }
 
   const futureTotalUSD = totalValUSD + addUSD;
-  const keys = ['US', 'BIST', 'CRYPTO', 'METAL', 'FOREX'];
-  const names = { US: 'ABD Hisse / ETF', BIST: 'BİST Hisse / TEFAS Fon', CRYPTO: 'Kripto', METAL: 'Kıymetli Madenler', FOREX: 'Döviz' };
+  const keys = CAT_KEYS;
+  const names = Object.fromEntries(CAT_KEYS.map(k => [k, CAT_META[k].label]));
 
   // Eski kayıtlarda toplam 100 olmayabilir; oranları koruyarak hesapla
   const weightSum = keys.reduce((s, k) => s + (state.targetWeights[k] || 0), 0) || 1;
@@ -2080,7 +2191,9 @@ function calculateRebalance(catTotals, totalValUSD) {
 
 function renderHoldingsList(holdings, totalValUSD) {
   const list = document.getElementById('holdingsList');
-  let filtered = ui.categoryFilter === 'ALL' ? [...holdings] : holdings.filter(h => h.category === ui.categoryFilter);
+  let filtered = ui.categoryFilter === 'ALL'
+    ? [...holdings]
+    : holdings.filter(h => (h.displayCategory || h.category) === ui.categoryFilter);
   if (ui.platformFilter && ui.platformFilter !== 'ALL') {
     filtered = filtered.filter(h => {
       const plats = Object.keys(h.platforms || {});
@@ -2367,27 +2480,28 @@ function toggleTargetEditor() {
   const panel = document.getElementById('targetEditorPanel');
   panel.classList.toggle('hidden');
   if (!panel.classList.contains('hidden')) {
-    ['US', 'BIST', 'CRYPTO', 'METAL', 'FOREX'].forEach(k => {
-      document.getElementById('target-' + k).value = state.targetWeights[k] || 0;
+    CAT_KEYS.forEach(k => {
+      const inp = document.getElementById('target-' + k);
+      if (inp) inp.value = state.targetWeights[k] || 0;
     });
     updateTargetSumPreview();
   }
 }
 
 function updateTargetSumPreview() {
-  const sum = ['US', 'BIST', 'CRYPTO', 'METAL', 'FOREX'].reduce((acc, k) => acc + (parseFloat(document.getElementById('target-' + k).value) || 0), 0);
+  const sum = CAT_KEYS.reduce((acc, k) => acc + (parseFloat(document.getElementById('target-' + k)?.value) || 0), 0);
   const el = document.getElementById('targetSumPreview');
   el.textContent = `Toplam: %${numToInput(sum, 2) || '0'}`;
   el.className = Math.abs(sum - 100) < 0.01 ? 'text-[11px] text-emerald-400 mono' : 'text-[11px] text-amber-400 mono';
 }
 
 function saveTargetWeights() {
-  const vals = CAT_KEYS.map(k => parseFloat(document.getElementById('target-' + k).value) || 0);
+  const vals = CAT_KEYS.map(k => parseFloat(document.getElementById('target-' + k)?.value) || 0);
   const sum = vals.reduce((a, b) => a + b, 0);
   if (vals.some(v => v < 0)) return showToast('Hedef ağırlık eksi olamaz');
   if (Math.abs(sum - 100) >= 0.01) return showToast(`Hedeflerin toplamı %100 olmalı (şu an %${numToInput(sum, 2) || '0'})`);
-  ['US', 'BIST', 'CRYPTO', 'METAL', 'FOREX'].forEach(k => {
-    state.targetWeights[k] = parseFloat(document.getElementById('target-' + k).value) || 0;
+  CAT_KEYS.forEach(k => {
+    state.targetWeights[k] = parseFloat(document.getElementById('target-' + k)?.value) || 0;
   });
   saveState();
   toggleTargetEditor();

@@ -158,18 +158,30 @@ async function fetchCnbcQuote(symbol) {
 }
 
 // Yahoo → CNBC. Fiyatı state'e yazar, USD fiyatı döndürür.
-async function fetchStockQuote(symbol) {
+// Tokenize Hisse / ETF (xStocks *x, Ondo *on, Binance *B, Backed b*) için dayanak hissenin canlı fiyatını çeker.
+async function fetchStockQuote(symbol, category) {
   state.priceSource = state.priceSource || {};
-  const p = await fetchYahooQuote(symbol);
-  if (p) { state.priceSource[symbol] = 'Yahoo'; return p; }
-  const isUS = !symbol.endsWith('.IS') && !symbol.includes('=');
+  const isTok = category === 'TOKENIZED';
+  const querySym = isTok && typeof tokenizedUnderlying === 'function' ? tokenizedUnderlying(symbol) : symbol;
+  const p = await fetchYahooQuote(querySym);
+  if (p) {
+    if (isTok && querySym !== symbol) {
+      state.pricesUSD[symbol] = p;
+      if (state.priceChange[querySym] != null) state.priceChange[symbol] = state.priceChange[querySym];
+      state.priceSource[symbol] = `Yahoo (${querySym})`;
+    } else {
+      state.priceSource[symbol] = 'Yahoo';
+    }
+    return p;
+  }
+  const isUS = !querySym.endsWith('.IS') && !querySym.includes('=');
   if (!isUS) return null;
   for (const [name, fn] of [['CNBC', fetchCnbcQuote]]) {
-    const q = await fn(symbol);
+    const q = await fn(querySym);
     if (q) {
       state.pricesUSD[symbol] = q.price;
       if (q.change != null) state.priceChange[symbol] = q.change;
-      state.priceSource[symbol] = name;
+      state.priceSource[symbol] = isTok && querySym !== symbol ? `${name} (${querySym})` : name;
       return q.price;
     }
   }

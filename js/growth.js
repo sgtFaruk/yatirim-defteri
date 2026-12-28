@@ -178,6 +178,7 @@ function historicalEurUsd(date) {
 // İşlemdeki varlığın geçmiş anahtarı; kaynağı yoksa null (TEFAS fonları)
 function historyKey(symbol, category) {
   if (category === 'CRYPTO') return `C:${symbol}`;
+  if (category === 'TOKENIZED' && typeof tokenizedUnderlying === 'function') return `Y:${tokenizedUnderlying(symbol)}`;
   if (category === 'METAL') return METAL_YAHOO[symbol] ? `Y:${METAL_YAHOO[symbol]}` : null;
   if (category === 'FOREX') return symbol === 'USD' ? null : `Y:${symbol}USD=X`;
   if (category === 'BIST' && !symbol.endsWith('.IS')) return null;
