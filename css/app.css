@@ -351,6 +351,7 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
   text-align: center;
 }
 .intro-logo-wrap {
+  position: relative;
   width: 88px;
   height: 88px;
   border-radius: 26px;
@@ -365,6 +366,61 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
   border-radius: 24px;
   background: #0b101d;
   display: block;
+}
+/* Boğa burun deliklerinden çıkan nefes buharı */
+.bull-breath-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 3;
+}
+.breath-puff {
+  position: absolute;
+  top: 63%;
+  width: 14px;
+  height: 10px;
+  border-radius: 9999px;
+  opacity: 0;
+  filter: blur(3.5px);
+  will-change: transform, opacity;
+}
+.breath-l1, .breath-l2, .breath-l3 {
+  left: 43%;
+  background: radial-gradient(circle, rgba(224, 247, 255, 0.92) 0%, rgba(56, 189, 248, 0.55) 55%, transparent 100%);
+}
+.breath-r1, .breath-r2, .breath-r3 {
+  left: 55%;
+  background: radial-gradient(circle, rgba(236, 253, 245, 0.92) 0%, rgba(52, 211, 153, 0.55) 55%, transparent 100%);
+}
+.breath-l1 { animation: breathLeft 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.42s forwards; }
+.breath-l2 { width: 18px; height: 13px; animation: breathLeftWide 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.50s forwards; }
+.breath-l3 { width: 11px; height: 8px; animation: breathLeft 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.62s forwards; }
+.breath-r1 { animation: breathRight 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.42s forwards; }
+.breath-r2 { width: 18px; height: 13px; animation: breathRightWide 1.05s cubic-bezier(0.16, 1, 0.3, 1) 0.50s forwards; }
+.breath-r3 { width: 11px; height: 8px; animation: breathRight 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.62s forwards; }
+
+@keyframes breathLeft {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.35); }
+  22%  { opacity: 0.88; transform: translate(-115%, -10%) scale(0.95); }
+  65%  { opacity: 0.48; transform: translate(-250%, 55%) scale(1.85); }
+  100% { opacity: 0; transform: translate(-360%, 105%) scale(2.6); }
+}
+@keyframes breathLeftWide {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  25%  { opacity: 0.72; transform: translate(-130%, 10%) scale(1.1); }
+  100% { opacity: 0; transform: translate(-390%, 125%) scale(3.0); }
+}
+@keyframes breathRight {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.35); }
+  22%  { opacity: 0.88; transform: translate(15%, -10%) scale(0.95); }
+  65%  { opacity: 0.48; transform: translate(150%, 55%) scale(1.85); }
+  100% { opacity: 0; transform: translate(260%, 105%) scale(2.6); }
+}
+@keyframes breathRightWide {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  25%  { opacity: 0.72; transform: translate(30%, 10%) scale(1.1); }
+  100% { opacity: 0; transform: translate(290%, 125%) scale(3.0); }
 }
 .intro-title {
   margin-top: 18px;
