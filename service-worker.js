@@ -1,8 +1,8 @@
-const CACHE_NAME = 'yatirim-defteri-v49';
+const CACHE_NAME = 'yatirim-defteri-v51';
 const ASSETS = [
   './',
   './index.html',
-  './css/app.css?v=49',
+  './css/app.css?v=51',
   './vendor/tailwind-3.4.17.js',
   './vendor/chart-4.4.7.umd.min.js',
   './vendor/jspdf-2.5.1.umd.min.js',
@@ -12,16 +12,16 @@ const ASSETS = [
   './vendor/fonts/plus-jakarta-sans-latin-ext.woff2',
   './vendor/fonts/jetbrains-mono-latin.woff2',
   './vendor/fonts/jetbrains-mono-latin-ext.woff2',
-  './js/boot.js?v=49',
-  './js/providers.js?v=49',
-  './js/app.js?v=49',
-  './js/growth.js?v=49',
-  './js/quickadd.js?v=49',
-  './js/lock.js?v=49',
+  './js/boot.js?v=51',
+  './js/providers.js?v=51',
+  './js/app.js?v=51',
+  './js/growth.js?v=51',
+  './js/quickadd.js?v=51',
+  './js/lock.js?v=51',
   './manifest.json',
-  './icon-192.png?v=49',
-  './icon-512.png?v=49',
-  './apple-touch-icon.png?v=49'
+  './icon-192.png?v=51',
+  './icon-512.png?v=51',
+  './apple-touch-icon.png?v=51'
 ];
 
 self.addEventListener('install', (event) => {

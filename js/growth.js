@@ -353,6 +353,39 @@ function buildGrowthSeries(txs, view) {
     else missing.push(cfg.label);
   });
 
+  // İleri performans metrikleri (seyreltilmemiş tam günlük seri üzerinden)
+  const rawDays = days.slice(start);
+  const rawIdx = port.index.slice(start);
+  const baseIdx = wholeLife ? 1 : rawIdx[0];
+  const endIdx = rawIdx[rawIdx.length - 1];
+  const elapsedDays = rawDays.length > 1
+    ? Math.max(0, Math.round((dayToMs(rawDays[rawDays.length - 1]) - dayToMs(rawDays[0])) / DAY_MS))
+    : 0;
+  const totalRatio = baseIdx > 0 ? endIdx / baseIdx : null;
+  const cagr = (elapsedDays >= 30 && totalRatio != null)
+    ? (totalRatio > 0 ? (Math.pow(totalRatio, 365.25 / elapsedDays) - 1) * 100 : -100)
+    : null;
+  let peak = baseIdx > 0 ? baseIdx : 0;
+  let maxDd = 0, ddTroughDay = null;
+  let bestDay = null, worstDay = null;
+  rawIdx.forEach((v, idx) => {
+    if (v > peak) {
+      peak = v;
+    } else if (peak > 0) {
+      const dd = (v / peak - 1) * 100;
+      if (dd < maxDd) { maxDd = dd; ddTroughDay = rawDays[idx]; }
+    }
+    const prevI = idx === 0 ? (wholeLife ? 1 : null) : rawIdx[idx - 1];
+    if (prevI > 0) {
+      const r = (v / prevI - 1) * 100;
+      if (Math.abs(r) > 1e-6) {
+        if (!bestDay || r > bestDay.pct) bestDay = { pct: r, day: rawDays[idx] };
+        if (!worstDay || r < worstDay.pct) worstDay = { pct: r, day: rawDays[idx] };
+      }
+    }
+  });
+  const metrics = { elapsedDays, cagr, maxDd, ddTroughDay, bestDay, worstDay };
+
   // Uzun dönemlerde noktaları seyrelt; son gün her zaman kalır
   const len = n - start;
   const step = Math.max(1, Math.ceil(len / 200));
@@ -365,6 +398,7 @@ function buildGrowthSeries(txs, view) {
     series: series.map(s => ({ ...s, data: pick(s.data) })),
     value: pick(port.value.slice(start)),
     net: pick(port.net.slice(start)),
+    metrics,
     estimated: [...estimated],
     missing,
     shortened: span != null && wholeLife && len - 1 < span
@@ -374,13 +408,52 @@ function buildGrowthSeries(txs, view) {
 /* ---------------- GÖRÜNÜM ---------------- */
 const fmtPct = v => `${v < 0 ? '-' : '+'}%${Math.abs(v).toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
 const fmtDay = d => new Date(d + 'T12:00:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtShortDay = (d, withYear) => new Date(d + 'T12:00:00').toLocaleDateString('tr-TR', withYear ? { day: 'numeric', month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' });
+
+function renderGrowthMetrics(metrics) {
+  const box = document.getElementById('growthMetricsGrid');
+  if (!box || !metrics) return;
+  const withYr = metrics.elapsedDays > 330;
+  const card = (label, val, valCls, sub, title = '') => `
+    <div class="bg-[#0d1117] px-2.5 py-2 rounded-lg border border-[#1e2636]"${title ? ` title="${esc(title)}"` : ''}>
+      <div class="text-[10px] text-slate-400 truncate">${esc(label)}</div>
+      <div class="mono font-bold text-xs mt-0.5 ${valCls}">${val}</div>
+      <div class="text-[10px] text-slate-500 mono mt-0.5 truncate">${esc(sub)}</div>
+    </div>`;
+
+  const cagrVal = metrics.cagr == null ? '—' : fmtPct(metrics.cagr);
+  const cagrCls = metrics.cagr == null ? 'text-slate-400' : metrics.cagr >= 0 ? 'text-emerald-400' : 'text-rose-400';
+  const cagrSub = metrics.cagr == null ? `${metrics.elapsedDays} gün (<30g)` : 'yıllık bileşik';
+
+  const hasDd = metrics.maxDd < -0.05 && metrics.ddTroughDay;
+  const ddVal = hasDd ? fmtPct(metrics.maxDd) : '%0,0';
+  const ddCls = hasDd ? 'text-rose-400' : 'text-emerald-400';
+  const ddSub = hasDd ? `Dip: ${fmtShortDay(metrics.ddTroughDay, withYr)}` : 'Düşüş yok';
+
+  const bestVal = metrics.bestDay ? fmtPct(metrics.bestDay.pct) : '—';
+  const bestCls = metrics.bestDay ? (metrics.bestDay.pct >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-400';
+  const bestSub = metrics.bestDay ? fmtShortDay(metrics.bestDay.day, withYr) : 'Veri yok';
+
+  const worstVal = metrics.worstDay ? fmtPct(metrics.worstDay.pct) : '—';
+  const worstCls = metrics.worstDay ? (metrics.worstDay.pct >= 0 ? 'text-emerald-400' : 'text-rose-400') : 'text-slate-400';
+  const worstSub = metrics.worstDay ? fmtShortDay(metrics.worstDay.day, withYr) : 'Veri yok';
+
+  box.innerHTML =
+    card('Yıllık Ort. (CAGR)', cagrVal, cagrCls, cagrSub, 'Seçili dönem getirisinin yıllıklandırılmış bileşik oranı (en az 30 gün gerekir)')
+    + card('Maks. Düşüş', ddVal, ddCls, ddSub, 'Dönem içinde zirveden dibe yaşanan en büyük geri çekilme (Max Drawdown)')
+    + card('En İyi Gün', bestVal, bestCls, bestSub, 'Seçili dönemdeki en yüksek tek günlük getiri')
+    + card('En Kötü Gün', worstVal, worstCls, worstSub, 'Seçili dönemdeki en düşük tek günlük getiri');
+}
 
 function growthSummaryText(model) {
   const last = s => s.data[s.data.length - 1];
   const me = last(model.series[0]);
+  if (me == null) return '';
   const beat = [], behind = [], even = [];
   model.series.slice(1).forEach(s => {
-    const diff = me - last(s);
+    const v = last(s);
+    if (v == null) return;
+    const diff = me - v;
     (Math.abs(diff) < 0.05 ? even : diff > 0 ? beat : behind).push(s.label);
   });
   return [
@@ -581,6 +654,7 @@ function renderGrowthChart() {
   ].filter(Boolean).join(' ');
   drawGrowthChart(model, view.mode);
   renderGrowthTable(model, view.mode, null);
+  renderGrowthMetrics(model.metrics);
 }
 
 function bindGrowthEvents() {

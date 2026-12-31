@@ -540,7 +540,8 @@ function parseReceiptRows(rows, rawText) {
   if (!currency) currency = currOf(text);
   if (!category && symbol) {
     const letters = /^[A-Z]{4,6}$/.test(symbol);
-    if (QA_CRYPTO_PLATFORMS.test(platform)) category = 'CRYPTO';
+    if (typeof isTokenizedSymbol === 'function' && isTokenizedSymbol(symbol)) category = 'TOKENIZED';
+    else if (QA_CRYPTO_PLATFORMS.test(platform)) category = 'CRYPTO';
     else if (/\b(yatirim fonu|tefas|fon (alim|alis|satim|satis))\b/.test(norm) && /^[A-Z0-9]{3}$/.test(symbol)) category = 'BIST';
     else if (letters && (currency === 'TRY' || (!currency && !english && /\b(hisse|lot|bist)\b/.test(norm)))) { category = 'BIST'; symbol += '.IS'; }
     else category = 'US';
@@ -1057,6 +1058,8 @@ async function confirmQaSave() {
     fetchStockQuote(symbol, category).then(() => { saveState(); renderAll(); });
   } else if (category === 'CRYPTO') {
     refreshCryptoPrices([symbol]).then(() => { saveState(); renderAll(); });
+  } else if (category === 'METAL' && typeof METAL_YAHOO !== 'undefined' && METAL_YAHOO[symbol]) {
+    fetchStockQuote(METAL_YAHOO[symbol]).then(() => { saveState(); renderAll(); });
   }
 
   clearQaState();

@@ -1,5 +1,18 @@
 # Güncellemeler
 
+## v51 — 31 Aralık 2026
+
+### Yeni Özellikler
+- **Günlük Portföy Değişimi**: Ana portföy kartında toplam tutarın yanında bugünkü net kâr/zarar ve ağırlıklı günlük `%` değişim canlı gösteriliyor (`₺ / $ / €` ve Gizlilik Modu uyumlu).
+- **İleri Performans Metrikleri**: Büyüme & Kıyaslama grafiğinin altına seçili döneme göre **Yıllık Ort. (CAGR)**, **Maks. Düşüş (Max Drawdown + dip tarihi)**, **En İyi Gün** ve **En Kötü Gün** kartları eklendi.
+- **Komisyon & Kurum Maliyeti**: Rapor sekmesine toplam ödenen komisyon, hacim oranı, işlem başına ortalama maliyet ve kurum bazlı komisyon dağılım çubukları eklendi (ay/etiket/kurum filtreleriyle senkron).
+
+### Hata Düzeltmeleri & Mobil İyileştirmeler
+- Varlık detay modalındaki *Fiyat Geçmişi* grafiği ve işlem geçmişi listesi artık seçili para birimiyle (`₺ / $ / €`) tam uyumlu gösteriliyor.
+- Toplu CSV içe aktarma ve Kolay Ekle'de tokenize hisse/ETF algılaması ile kıymetli maden (`GAU`/`XAG`) canlı fiyat tazeleme düzeltildi.
+- Büyüme özet metninde eksik veri kaynaklı `NaN` koruması ve CSV indirmede `ObjectURL` temizliği eklendi.
+- Mobilde *Varlık Dağılımı* sapma rozetleri tek satıra sabitlendi, *Rapor → Net Alım Girişi* kutusu rahatlatıldı ve *Yıllık Özet* kart içine alındı.
+
 ## v45 — 27 Aralık 2026
 
 ### Parmak İzi ile Giriş

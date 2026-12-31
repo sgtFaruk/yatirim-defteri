@@ -23,17 +23,17 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Yatırım Defteri — Canlı Portföy & Z-Raporu</title>
-  <link rel="preload" as="image" href="icon-192.png?v=49" fetchpriority="high" />
+  <link rel="preload" as="image" href="icon-192.png?v=51" fetchpriority="high" />
   <script src="vendor/tailwind-3.4.17.js"></script>
   <script src="vendor/chart-4.4.7.umd.min.js"></script>
   <script src="vendor/jspdf-2.5.1.umd.min.js"></script>
   <script src="vendor/jspdf-autotable-3.5.31.min.js"></script>
   <link rel="stylesheet" href="vendor/fonts/fonts.css" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=49" />
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=49" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=51" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=51" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <link rel="stylesheet" href="css/app.css?v=49" />
+  <link rel="stylesheet" href="css/app.css?v=51" />
 </head>
 <body class="pb-28 min-h-screen select-none">
 
@@ -42,7 +42,7 @@
     <div class="intro-glow"></div>
     <div class="intro-content">
       <div class="intro-logo-wrap">
-        <img src="icon-192.png?v=49" alt="Yatırım Defteri" width="88" height="88" decoding="sync" fetchpriority="high" class="intro-logo" />
+        <img src="icon-192.png?v=51" alt="Yatırım Defteri" width="88" height="88" decoding="sync" fetchpriority="high" class="intro-logo" />
         <!-- Boğa burun deliklerinden çıkan soğuk nefes buharı -->
         <div class="bull-breath-layer" aria-hidden="true">
           <span class="breath-puff breath-l1"></span>
@@ -71,12 +71,12 @@
       </svg>
     </div>
   </div>
-  <script src="js/boot.js?v=49"></script>
+  <script src="js/boot.js?v=51"></script>
 
   <!-- UYGULAMA KİLİDİ: introdan sonra gelir (js/lock.js) -->
   <div id="lockScreen" class="lock-screen" role="dialog" aria-modal="true" aria-label="Uygulama kilidi">
     <div class="lock-inner">
-      <img src="icon-192.png?v=49" alt="" class="lock-logo" />
+      <img src="icon-192.png?v=51" alt="" class="lock-logo" />
       <div class="lock-title">Yatırım Defteri</div>
       <div id="lockMain" class="lock-main">
         <div id="lockMsg" class="lock-msg" aria-live="polite">Şifreni gir</div>
@@ -120,7 +120,7 @@
   <!-- ÜST BAR (375px mobil taşmasız) -->
   <header class="sticky top-0 z-30 bg-[#0b0e14]/95 backdrop-blur border-b border-[#1e2636] px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
     <div class="flex items-center gap-2 min-w-0 flex-1">
-      <img src="icon-192.png?v=49" alt="Yatırım Defteri" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl shadow-md border border-blue-500/30 shrink-0" />
+      <img src="icon-192.png?v=51" alt="Yatırım Defteri" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl shadow-md border border-blue-500/30 shrink-0" />
       <div class="min-w-0">
         <div class="text-[13px] sm:text-sm font-semibold tracking-tight leading-none truncate">Yatırım Defteri</div>
         <div id="liveRateBadge" class="text-[9.5px] sm:text-[11px] text-slate-400 mono mt-0.5 tracking-tight whitespace-nowrap">USD: ...</div>
@@ -178,7 +178,10 @@
           <span>Toplam Portföy Değeri</span>
           <span id="lastUpdateText" class="mono text-[11px]">Canlı</span>
         </div>
-        <div id="totalPortfolioValue" class="text-2xl sm:text-3xl font-bold mono tracking-tight mt-1">₺0,00</div>
+        <div class="flex items-center justify-between gap-2 flex-wrap mt-1">
+          <div id="totalPortfolioValue" class="text-2xl sm:text-3xl font-bold mono tracking-tight">₺0,00</div>
+          <div id="dailyChangeBadge" title="Canlı günlük değişim verisi bulunan varlıklar üzerinden hesaplanır" class="hidden inline-flex items-center gap-1 mono text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#0d1117] border border-[#1e2636] text-slate-300"></div>
+        </div>
         <div class="flex flex-wrap items-center gap-2.5 mt-2 text-xs">
           <div>
             <span class="text-slate-400">Maliyet: </span>
@@ -324,6 +327,7 @@
             <span id="growthTableHint"></span>
           </div>
           <div id="growthTable" class="text-xs"></div>
+          <div id="growthMetricsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 pt-3 border-t border-[#1e2636] text-[11px]"></div>
           <div id="growthNote" class="text-[11px] text-slate-400 mt-2"></div>
         </div>
       </div>
@@ -800,17 +804,17 @@
         </div>
 
         <div class="grid grid-cols-3 gap-2 pt-2 border-t border-[#1e2636] text-center">
-          <div class="bg-[#0d1117] p-2.5 rounded-xl border border-[#1e2636]">
+          <div class="bg-[#0d1117] px-1.5 py-2 sm:p-2.5 rounded-xl border border-[#1e2636] min-w-0">
             <div class="text-[10px] text-slate-400">Net Alım Girişi</div>
-            <div id="zSummaryNetBuy" class="text-xs font-bold mono text-emerald-400 mt-0.5">₺0</div>
+            <div id="zSummaryNetBuy" class="text-[11px] sm:text-xs font-bold mono text-emerald-400 mt-0.5 truncate">₺0</div>
           </div>
-          <div class="bg-[#0d1117] p-2.5 rounded-xl border border-[#1e2636]">
+          <div class="bg-[#0d1117] px-1.5 py-2 sm:p-2.5 rounded-xl border border-[#1e2636] min-w-0">
             <div class="text-[10px] text-slate-400">Satış Tutarı</div>
-            <div id="zSummarySell" class="text-xs font-bold mono text-rose-400 mt-0.5">₺0</div>
+            <div id="zSummarySell" class="text-[11px] sm:text-xs font-bold mono text-rose-400 mt-0.5 truncate">₺0</div>
           </div>
-          <div class="bg-[#0d1117] p-2.5 rounded-xl border border-[#1e2636]">
+          <div class="bg-[#0d1117] px-1.5 py-2 sm:p-2.5 rounded-xl border border-[#1e2636] min-w-0">
             <div class="text-[10px] text-slate-400">Temettü Geliri</div>
-            <div id="zSummaryDiv" class="text-xs font-bold mono text-amber-400 mt-0.5">₺0</div>
+            <div id="zSummaryDiv" class="text-[11px] sm:text-xs font-bold mono text-amber-400 mt-0.5 truncate">₺0</div>
           </div>
         </div>
       </div>
@@ -843,12 +847,35 @@
       </div>
 
     <!-- YİLLİK ÖZET EKLENDİ -->
-    <div id="yearlySummaryPanel" class="mt-3 pt-3 border-t border-[#1e2636] text-xs hidden">
-      <div class="flex items-center justify-between mb-1">
-        <span class="font-semibold text-slate-300">Yıllık Özet</span>
+    <div id="yearlySummaryPanel" class="card p-4 text-xs hidden">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Yıllık Özet</span>
         <span id="yearlySummaryText" class="text-slate-400">Veri yok</span>
       </div>
       <div id="yearlyTable" class="overflow-x-auto"></div>
+    </div>
+
+    <!-- KOMİSYON & KURUM MALİYET ANALİZİ -->
+    <div id="commissionAnalysisCard" class="card p-4 space-y-3 text-xs">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Komisyon &amp; Kurum Maliyeti</h2>
+        <span id="commissionScopeBadge" class="text-[11px] text-slate-400 mono">Tüm işlemler</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2 text-center">
+        <div class="bg-[#0d1117] px-1.5 py-2 sm:p-2.5 rounded-xl border border-[#1e2636] min-w-0">
+          <div class="text-[10px] text-slate-400">Toplam Komisyon</div>
+          <div id="commTotalText" class="text-[11px] sm:text-xs font-bold mono text-rose-400 mt-0.5 truncate">₺0,00</div>
+        </div>
+        <div class="bg-[#0d1117] px-1.5 py-2 sm:p-2.5 rounded-xl border border-[#1e2636] min-w-0">
+          <div class="text-[10px] text-slate-400">Hacim Oranı</div>
+          <div id="commRateText" class="text-[11px] sm:text-xs font-bold mono text-amber-400 mt-0.5 truncate">%0,00</div>
+        </div>
+        <div class="bg-[#0d1117] px-1.5 py-2 sm:p-2.5 rounded-xl border border-[#1e2636] min-w-0">
+          <div class="text-[10px] text-slate-400">İşlem Başına Ort.</div>
+          <div id="commAvgText" class="text-[11px] sm:text-xs font-bold mono text-slate-200 mt-0.5 truncate">₺0,00</div>
+        </div>
+      </div>
+      <div id="commissionByPlatformList" class="space-y-2.5"></div>
     </div>
 
   </section> <!-- BÜTÜN section tagının sonu -->
@@ -1159,10 +1186,10 @@
 
   <div id="toast" class="w-max max-w-[92vw] text-center fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
-<script src="js/providers.js?v=49"></script>
-<script src="js/app.js?v=49"></script>
-<script src="js/growth.js?v=49"></script>
-<script src="js/quickadd.js?v=49"></script>
-<script src="js/lock.js?v=49"></script>
+<script src="js/providers.js?v=51"></script>
+<script src="js/app.js?v=51"></script>
+<script src="js/growth.js?v=51"></script>
+<script src="js/quickadd.js?v=51"></script>
+<script src="js/lock.js?v=51"></script>
 </body>
 </html>
