@@ -1,5 +1,12 @@
 # Güncellemeler
 
+## v54 — 2 Ocak 2027
+
+### Kasa & Yıllık Özet (Rapor Sekmesi)
+- **Birleşik Kasa & Yıllık Özet Kartı**: Rapor sekmesinin en altına aylık yatırım bütçeni elle girip yıllık bazda takip edebileceğin kompakt 12 aylık **Kasa** ızgarası eklendi ve **Yıllık Özet** ile tek kartta birleştirildi. Her yıl satırında hem ayrılan **Kasa** toplamı/ortalaması/yıllık değişimi hem de o yılın işlemlerinden otomatik hesaplanan **Yatırılan / Satış / Temettü** rakamları yan yana görünür.
+- **İşlem Geçmişi Göster / Gizle**: Rapor sekmesindeki işlem listesi varsayılan olarak kapalı açılır; yanında işlem adedi ve `Göster / Gizle` düğmesi bulunur.
+- **Sadeleştirme**: Aylık Kar-Zarar Özeti kartı kaldırıldı; tüm tutarlar Gizlilik Modu ve `₺ / $ / €` para birimi seçimine uyumlu çalışır.
+
 ## v51 — 31 Aralık 2026
 
 ### Yeni Özellikler

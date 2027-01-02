@@ -159,6 +159,7 @@ let state = {
     { symbol: 'VOO', name: 'Vanguard S&P 500 ETF', category: 'US', amount: 250, currency: 'USD' },
     { symbol: 'GAU', name: 'Gram Altın (24 Ayar)', category: 'METAL', amount: 5000, currency: 'TRY' }
   ],
+  kasa: {}, // yıl -> 12 aylık yatırım bütçesi (TL)
   lastBackupDate: null
 };
 
@@ -270,7 +271,7 @@ let ui = {
   growthChart: null,
   assetChart: null,
   searchTimer: null,
-  monthlyPanelOpen: false
+  zListOpen: false
 };
 
 // Eski sürümlerden localStorage'da kalmış bayat sabit fiyatları temizle (örn. bölünme öncesi SCHD: 84.50)
@@ -340,6 +341,10 @@ function sanitizeState(prev) {
   s.dcaTemplates = (Array.isArray(s.dcaTemplates) ? s.dcaTemplates : [])
     .filter(d => isPlainObj(d) && d.symbol && posNum(d.amount))
     .map(d => ({ ...d, symbol: String(d.symbol), name: String(d.name || d.symbol), amount: Number(d.amount), currency: CURRS.includes(d.currency) ? d.currency : 'USD' }));
+  s.kasa = Object.fromEntries(Object.entries(isPlainObj(s.kasa) ? s.kasa : {})
+    .filter(([y, arr]) => /^\d{4}$/.test(y) && Array.isArray(arr))
+    .map(([y, arr]) => [y, Array.from({ length: 12 }, (_, i) => posNum(arr[i]))])
+    .filter(([, arr]) => arr.some(v => v != null)));
   if (!isRealDate(s.lastBackupDate)) s.lastBackupDate = null;
 }
 
@@ -365,7 +370,8 @@ function mergeSavedState(parsed) {
     inflationAnnualPct: parsed.inflationAnnualPct ?? state.inflationAnnualPct,
     inflationMeta: parsed.inflationMeta || state.inflationMeta,
     goal: { ...state.goal, ...(parsed.goal || {}) },
-    dcaTemplates: parsed.dcaTemplates || state.dcaTemplates
+    dcaTemplates: parsed.dcaTemplates || state.dcaTemplates,
+    kasa: parsed.kasa || {}
   };
   sanitizeState(prev);
 }
@@ -1543,22 +1549,7 @@ function computePortfolioAnalytics() {
   return { holdings, allAssetsMap: map, realizedPnlUSD, totalDividendsUSD, realizedPnlD, realizedByMonth, totalDividendsD, ordered };
 }
 
-function getMonthlySummary() {
-  const { ordered, realizedByMonth } = computePortfolioAnalytics();
-  const months = {};
-  ordered.forEach(tx => {
-    const m = tx.date.slice(0, 7);
-    if (!months[m]) months[m] = { month: m, buy: 0, sell: 0, div: 0, pnl: null };
-    const v = months[m];
-    if (tx.type === 'BUY') v.buy += txAmount(tx);
-    else if (tx.type === 'SELL') v.sell += txAmount(tx);
-    else if (tx.type === 'DIVIDEND') v.div += txAmount(tx);
-    // Yalnızca alım yapılan ayda kâr/zarar oluşmaz (null)
-    if (tx.type !== 'BUY') v.pnl = (realizedByMonth[m] || 0) + v.div;
-  });
-  return Object.keys(months).sort().slice(-6).map(m => months[m]);
-}
-  function getYearlySummary() {
+function getYearlySummary() {
   const months = {};
   const ordered = orderedTransactions();
   ordered.forEach(tx => {
@@ -1763,8 +1754,7 @@ function renderAll() {
   populateZTags();
   populateZPlatforms();
   renderZReport();
-  renderMonthlySummary();
-  renderYearlySummary();
+  renderKasa();
   updateTargetSumPreview();
 }
 
@@ -1892,47 +1882,167 @@ function renderTopMovers(holdings) {
   });
 }
 
-function renderYearlySummary() {
-  const panel = document.getElementById('yearlySummaryPanel');
-  const tableWrap = document.getElementById('yearlyTable');
-  const subText = document.getElementById('yearlySummaryText');
-  if (!panel || !tableWrap) return;
-  const rows = getYearlySummary();
-  if (!rows.length) {
-    panel.classList.add('hidden');
-    return;
+/* ================= KASA: AYLIK YATIRIM BÜTÇESİ ================= */
+const KASA_MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+const KASA_MONTHS_SHORT = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+const KASA_MIN_YEAR = 2000;
+const kasaMaxYear = () => new Date().getFullYear() + 10;
+const kasaMoney = v => (state.privacyMode ? '₺•••••' : formatRawCurrency(v || 0, 'TRY'));
+const kasaYearSum = y => (state.kasa[y] || []).reduce((s, v) => s + (v || 0), 0);
+
+function setKasaValue(year, month, val) {
+  const arr = state.kasa[year] ? [...state.kasa[year]] : new Array(12).fill(null);
+  arr[month] = val > 0 && isFinite(val) ? Math.round(val * 100) / 100 : null;
+  if (arr.some(v => v != null)) state.kasa[year] = arr;
+  else delete state.kasa[year];
+}
+
+function renderKasa() {
+  const grid = document.getElementById('kasaMonthGrid');
+  if (!grid) return;
+  const nowY = new Date().getFullYear();
+  if (!ui.kasaYear) ui.kasaYear = nowY;
+  const y = ui.kasaYear;
+  const arr = state.kasa[y] || [];
+  const curM = y === nowY ? new Date().getMonth() : -1;
+  const sig = `${y}|${curM}|${state.privacyMode}|${JSON.stringify(arr)}`;
+  // Yazılırken otomatik yenileme kutuları yeniden çizip imleci kaybettirmesin
+  if (grid._sig !== sig && !grid.contains(document.activeElement)) {
+    grid._sig = sig;
+    grid.innerHTML = KASA_MONTHS_SHORT.map((name, i) => {
+      const cur = i === curM;
+      const hasVal = !state.privacyMode && !!arr[i];
+      return `
+      <div class="rounded-lg px-2 py-1.5 border min-w-0 transition focus-within:border-blue-500/70 focus-within:bg-[#0d1424] ${cur ? 'border-blue-500/45 bg-blue-500/5' : hasVal ? 'border-emerald-500/25 bg-[#0d1117]' : 'border-[#1e2636] bg-[#0d1117]'}">
+        <label for="kasaM${i}" class="flex items-center justify-between text-[10px] leading-none ${cur ? 'text-blue-300 font-semibold' : 'text-slate-400'}">
+          <span>${name}</span>${cur ? '<span class="w-1.5 h-1.5 rounded-full bg-blue-400 shrink-0" title="Bu ay"></span>' : ''}
+        </label>
+        <input id="kasaM${i}" data-kasa-m="${i}" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="${i < 11 ? 'next' : 'done'}"
+          ${state.privacyMode ? 'disabled placeholder="•••"' : 'placeholder="0"'}
+          value="${hasVal ? numToInput(arr[i], 2) : ''}"
+          class="kasa-input w-full mt-1 mono text-xs font-semibold text-right text-slate-100 placeholder-slate-600" />
+      </div>`;
+    }).join('');
   }
-  panel.classList.remove('hidden');
-  subText.textContent = `${rows.length} yıl`;
-  tableWrap.innerHTML = `
-    <table class="w-full text-left border-collapse">
-      <thead>
-        <tr class="text-slate-400 border-b border-[#1e2636]">
-          <th class="pb-1 mono">Yıl</th>
-          <th class="pb-1 mono text-right">Alım</th>
-          <th class="pb-1 mono text-right">Satış</th>
-          <th class="pb-1 mono text-right">Temettü</th>
-          <th class="pb-1 mono text-right">Net Akış</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${rows.map(d => {
-          const netPos = d.net >= 0;
-          return `
-            <tr class="border-b border-[#1e2636]/60">
-              <td class="py-1.5 mono font-semibold text-slate-200">${d.year}</td>
-              <td class="py-1.5 mono text-right text-rose-400">-${formatDisplay(d.buy)}</td>
-              <td class="py-1.5 mono text-right text-emerald-400">+${formatDisplay(d.sell)}</td>
-              <td class="py-1.5 mono text-right text-amber-400">+${formatDisplay(d.div)}</td>
-              <td class="py-1.5 mono text-right font-semibold ${netPos ? 'text-emerald-400' : 'text-rose-400'}">
-                ${netPos ? '+' : ''}${formatDisplay(d.net)}
-              </td>
-            </tr>
-          `;
-        }).join('')}
-      </tbody>
-    </table>
-  `;
+  renderKasaTotals();
+}
+
+function renderKasaTotals() {
+  const y = ui.kasaYear || new Date().getFullYear();
+  const arr = state.kasa[y] || [];
+  const vals = arr.map(v => v || 0);
+  const total = vals.reduce((s, v) => s + v, 0);
+  const filled = vals.filter(v => v > 0).length;
+  let maxI = -1;
+  vals.forEach((v, i) => { if (v > 0 && (maxI < 0 || v > vals[maxI])) maxI = i; });
+
+  const $ = id => document.getElementById(id);
+  $('kasaYearLabel').textContent = String(y);
+  $('kasaYearTotal').textContent = kasaMoney(total);
+  $('kasaAvgText').textContent = kasaMoney(filled ? total / filled : 0);
+  $('kasaMaxLabel').textContent = maxI >= 0 ? `En Yüksek: ${KASA_MONTHS[maxI]}` : 'En Yüksek Ay';
+  $('kasaMaxText').textContent = maxI >= 0 ? kasaMoney(vals[maxI]) : '—';
+  $('kasaFilledText').textContent = `${filled}/12`;
+  $('kasaPrevYear').disabled = y <= KASA_MIN_YEAR;
+  $('kasaNextYear').disabled = y >= kasaMaxYear();
+
+  const years = Object.keys(state.kasa).map(Number);
+  $('kasaGrandTotal').textContent = kasaMoney(years.reduce((s, yr) => s + kasaYearSum(yr), 0));
+
+  const txByYear = Object.fromEntries(getYearlySummary().map(r => [Number(r.year), r]));
+  const txYears = Object.keys(txByYear).map(Number);
+  const list = $('kasaYearList');
+  const shown = [...new Set([...years, ...txYears, y])].sort((a, b) => b - a);
+  const maxYear = Math.max(1, ...shown.map(kasaYearSum));
+  list.innerHTML = shown.map(yr => {
+    const sum = kasaYearSum(yr);
+    const months = (state.kasa[yr] || []).filter(v => v > 0).length;
+    const prev = kasaYearSum(yr - 1);
+    const chg = prev > 0 && sum > 0 ? (sum / prev - 1) * 100 : null;
+    const sel = yr === y;
+    const txY = txByYear[yr];
+    const chgHtml = chg == null ? ''
+      : `<span class="${chg >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${chg >= 0 ? '▲ +' : '▼ -'}%${Math.abs(chg).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}</span>`;
+    const txStrip = txY ? `
+      <div class="grid grid-cols-3 gap-1 pt-1.5 mt-1.5 border-t border-[#1e2636]/80 text-[10px] mono">
+        <div class="min-w-0">
+          <div class="text-[9px] text-slate-500">Yatırılan</div>
+          <div class="text-slate-100 font-semibold truncate">${txY.buy > 0 ? formatDisplay(txY.buy) : '–'}</div>
+        </div>
+        <div class="min-w-0 text-center">
+          <div class="text-[9px] text-slate-500">Satış</div>
+          <div class="${txY.sell > 0 ? 'text-sky-300 font-semibold' : 'text-slate-500'} truncate">${txY.sell > 0 ? formatDisplay(txY.sell) : '–'}</div>
+        </div>
+        <div class="min-w-0 text-right">
+          <div class="text-[9px] text-slate-500">Temettü</div>
+          <div class="${txY.div > 0 ? 'text-amber-400 font-semibold' : 'text-slate-500'} truncate">${txY.div > 0 ? formatDisplay(txY.div) : '–'}</div>
+        </div>
+      </div>` : '';
+    return `
+      <button type="button" data-kasa-year="${yr}" class="w-full text-left rounded-xl border px-3 py-2 transition ${sel ? 'border-blue-500/50 bg-blue-500/5' : 'border-[#1e2636] bg-[#0d1117] hover:border-blue-500/30'}">
+        <div class="flex items-center justify-between gap-2">
+          <span class="mono font-bold ${sel ? 'text-blue-300' : 'text-slate-200'}">${yr}</span>
+          <div class="flex items-center gap-1.5 mono">
+            <span class="text-[10px] text-slate-500">Kasa</span>
+            <span class="font-semibold ${sum > 0 ? 'text-emerald-300' : 'text-slate-500'}">${kasaMoney(sum)}</span>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2 text-[10px] text-slate-400 mt-0.5 mono">
+          <span class="truncate">${months ? `${months} ay • Ort. ${kasaMoney(sum / months)}` : 'Kasa girişi yok'}</span>
+          ${chgHtml}
+        </div>
+        ${sum > 0 ? `<div class="h-1.5 mt-1.5 rounded-full bg-[#131822] border border-[#1e2636] overflow-hidden">
+          <div class="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-400" style="width:${Math.max(2, (sum / maxYear) * 100)}%"></div>
+        </div>` : ''}
+        ${txStrip}
+      </button>`;
+  }).join('');
+}
+
+function bindKasaEvents() {
+  const grid = document.getElementById('kasaMonthGrid');
+  if (!grid) return;
+  const changeYear = y => {
+    if (grid.contains(document.activeElement)) document.activeElement.blur();
+    const nowY = new Date().getFullYear();
+    ui.kasaYear = Math.min(kasaMaxYear(), Math.max(KASA_MIN_YEAR, y || nowY));
+    renderKasa();
+  };
+  document.getElementById('kasaPrevYear').addEventListener('click', () => changeYear((ui.kasaYear || 0) - 1));
+  document.getElementById('kasaNextYear').addEventListener('click', () => changeYear((ui.kasaYear || 0) + 1));
+  document.getElementById('kasaYearList').addEventListener('click', e => {
+    const b = e.target.closest('[data-kasa-year]');
+    if (b) changeYear(Number(b.dataset.kasaYear));
+  });
+  // Yazıldıkça hem toplamlar güncellenir hem kaydedilir (mobilde veri kaybı olmaz)
+  grid.addEventListener('input', e => {
+    const inp = e.target.closest('[data-kasa-m]');
+    if (!inp || state.privacyMode) return;
+    setKasaValue(ui.kasaYear, Number(inp.dataset.kasaM), parseLocaleNum(inp.value));
+    saveState();
+    renderKasaTotals();
+  });
+  grid.addEventListener('change', e => {
+    const inp = e.target.closest('[data-kasa-m]');
+    if (!inp || state.privacyMode) return;
+    const m = Number(inp.dataset.kasaM);
+    setKasaValue(ui.kasaYear, m, parseLocaleNum(inp.value));
+    const v = state.kasa[ui.kasaYear]?.[m];
+    inp.value = v ? numToInput(v, 2) : '';
+    saveState();
+    renderKasaTotals();
+  });
+  grid.addEventListener('keydown', e => {
+    const inp = e.target.closest('[data-kasa-m]');
+    if (!inp || e.key !== 'Enter') return;
+    e.preventDefault();
+    const next = document.getElementById(`kasaM${Number(inp.dataset.kasaM) + 1}`);
+    if (next) next.focus(); else inp.blur();
+  });
+  grid.addEventListener('focusout', () => {
+    // Son kutudan çıkılınca bekleyen yeniden çizimi yap
+    setTimeout(() => { if (!grid.contains(document.activeElement)) renderKasa(); }, 0);
+  });
 }
 
 function renderGoalCard(totalValUSD, orderedTxs) {
@@ -1971,48 +2081,6 @@ function renderGoalCard(totalValUSD, orderedTxs) {
     }
   }
 }
-
-function renderMonthlySummary() {
-  const wrap = document.getElementById('monthlyPanel');
-  const body = document.getElementById('monthlyTableBody');
-  if (!wrap) return;
-  if (!ui.monthlyPanelOpen) {
-    wrap.classList.add('hidden');
-    return;
-  }
-  wrap.classList.remove('hidden');
-  const data = getMonthlySummary();
-  const money = v => {
-    if (state.privacyMode) return formatDisplay(v);
-    const abs = Math.abs(v);
-    const dec = abs < 100 && Math.round(abs * 100) % 100 !== 0 ? 2 : 0;
-    const sign = { TRY: '₺', USD: '$', EUR: '€' }[state.displayCurrency];
-    return sign + abs.toLocaleString('tr-TR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-  };
-  const cell = (v, color) => `<td class="py-1 mono text-right ${v > 0 ? color : 'text-slate-500'}">${v > 0 ? money(v) : '–'}</td>`;
-  const pnlCell = v => {
-    if (v == null) return '<td class="py-1 mono text-right text-slate-500">–</td>';
-    const mark = state.privacyMode ? '' : v < 0 ? '-' : '+';
-    return `<td class="py-1 mono text-right font-semibold ${v < 0 ? 'text-rose-400' : 'text-emerald-400'}">${mark}${money(v)}</td>`;
-  };
-  const row = (label, d, cls) => `
-      <tr class="${cls}">
-        <td class="py-1 mono">${label}</td>
-        ${cell(d.buy, '')}${cell(d.sell, '')}${cell(d.div, 'text-amber-400')}${pnlCell(d.pnl)}
-      </tr>`;
-  const total = data.reduce((t, d) => ({
-    buy: t.buy + d.buy, sell: t.sell + d.sell, div: t.div + d.div,
-    pnl: d.pnl == null ? t.pnl : (t.pnl || 0) + d.pnl
-  }), { buy: 0, sell: 0, div: 0, pnl: null });
-  body.innerHTML = data.length
-    ? data.map(d => row(d.month, d, 'border-b border-[#1e2636] text-slate-300')).join('') + row('Toplam', total, 'font-semibold text-slate-100')
-    : '<tr><td colspan="5" class="py-2 text-center text-slate-500">Henüz işlem yok</td></tr>';
-}
-
-document.getElementById('btnToggleMonthly').addEventListener('click', () => {
-  ui.monthlyPanelOpen = !ui.monthlyPanelOpen;
-  renderMonthlySummary();
-});
 
 /* ================= KATEGORİ TANIMLARI ================= */
 const CAT_KEYS = ['US', 'TOKENIZED', 'BIST', 'CRYPTO', 'METAL', 'FOREX'];
@@ -2614,9 +2682,19 @@ function renderZReport() {
 
   renderCommissionAnalysis(txs);
 
+  const countBadge = document.getElementById('zReportCountBadge');
+  if (countBadge) countBadge.textContent = `${txs.length} işlem`;
+  const toggleBtn = document.getElementById('btnToggleZList');
+  if (toggleBtn) {
+    toggleBtn.textContent = ui.zListOpen ? 'Gizle' : 'Göster';
+    toggleBtn.setAttribute('aria-expanded', String(!!ui.zListOpen));
+  }
+
   const container = document.getElementById('zReportList');
+  container.classList.toggle('hidden', !ui.zListOpen);
+  if (!ui.zListOpen) return;
   if (!txs.length) {
-    container.innerHTML = '<div class="card p-6 text-center text-xs text-slate-400">Bu dönem için işlem kaydı bulunmuyor.</div>';
+    container.innerHTML = '<div class="py-4 text-center text-xs text-slate-400">Bu dönem için işlem kaydı bulunmuyor.</div>';
     return;
   }
 
@@ -3170,15 +3248,6 @@ function switchTab(tab) {
   });
   if (activeNav) updateDockSlider(activeNav);
   if (tab === 'trade') syncTradePriceWithLive(!ui.userEditedPrice);
-  
-  // Aylık özet panelini kontrol et
-  const monthlyWrap = document.getElementById('monthlyPanel');
-  if (tab === 'zreport') {
-    if (ui.monthlyPanelOpen && monthlyWrap) {
-      monthlyWrap.classList.remove('hidden');
-      renderMonthlySummary();
-    } else if (monthlyWrap) monthlyWrap.classList.add('hidden');
-  } else if (monthlyWrap) monthlyWrap.classList.add('hidden');
 }
 
 function bindEvents() {
@@ -3413,6 +3482,11 @@ function bindEvents() {
     renderAll();
   });
 
+  bindKasaEvents();
+  document.getElementById('btnToggleZList')?.addEventListener('click', () => {
+    ui.zListOpen = !ui.zListOpen;
+    renderZReport();
+  });
   document.getElementById('zMonthFilter').addEventListener('change', renderZReport);
   document.getElementById('zTagFilter')?.addEventListener('change', renderZReport);
   document.getElementById('zPlatformFilter')?.addEventListener('change', renderZReport);

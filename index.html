@@ -23,17 +23,17 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Yatırım Defteri — Canlı Portföy & Z-Raporu</title>
-  <link rel="preload" as="image" href="icon-192.png?v=51" fetchpriority="high" />
+  <link rel="preload" as="image" href="icon-192.png?v=54" fetchpriority="high" />
   <script src="vendor/tailwind-3.4.17.js"></script>
   <script src="vendor/chart-4.4.7.umd.min.js"></script>
   <script src="vendor/jspdf-2.5.1.umd.min.js"></script>
   <script src="vendor/jspdf-autotable-3.5.31.min.js"></script>
   <link rel="stylesheet" href="vendor/fonts/fonts.css" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=51" />
-  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=51" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=54" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=54" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <link rel="stylesheet" href="css/app.css?v=51" />
+  <link rel="stylesheet" href="css/app.css?v=54" />
 </head>
 <body class="pb-28 min-h-screen select-none">
 
@@ -42,7 +42,7 @@
     <div class="intro-glow"></div>
     <div class="intro-content">
       <div class="intro-logo-wrap">
-        <img src="icon-192.png?v=51" alt="Yatırım Defteri" width="88" height="88" decoding="sync" fetchpriority="high" class="intro-logo" />
+        <img src="icon-192.png?v=54" alt="Yatırım Defteri" width="88" height="88" decoding="sync" fetchpriority="high" class="intro-logo" />
         <!-- Boğa burun deliklerinden çıkan soğuk nefes buharı -->
         <div class="bull-breath-layer" aria-hidden="true">
           <span class="breath-puff breath-l1"></span>
@@ -71,12 +71,12 @@
       </svg>
     </div>
   </div>
-  <script src="js/boot.js?v=51"></script>
+  <script src="js/boot.js?v=54"></script>
 
   <!-- UYGULAMA KİLİDİ: introdan sonra gelir (js/lock.js) -->
   <div id="lockScreen" class="lock-screen" role="dialog" aria-modal="true" aria-label="Uygulama kilidi">
     <div class="lock-inner">
-      <img src="icon-192.png?v=51" alt="" class="lock-logo" />
+      <img src="icon-192.png?v=54" alt="" class="lock-logo" />
       <div class="lock-title">Yatırım Defteri</div>
       <div id="lockMain" class="lock-main">
         <div id="lockMsg" class="lock-msg" aria-live="polite">Şifreni gir</div>
@@ -120,7 +120,7 @@
   <!-- ÜST BAR (375px mobil taşmasız) -->
   <header class="sticky top-0 z-30 bg-[#0b0e14]/95 backdrop-blur border-b border-[#1e2636] px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
     <div class="flex items-center gap-2 min-w-0 flex-1">
-      <img src="icon-192.png?v=51" alt="Yatırım Defteri" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl shadow-md border border-blue-500/30 shrink-0" />
+      <img src="icon-192.png?v=54" alt="Yatırım Defteri" class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl shadow-md border border-blue-500/30 shrink-0" />
       <div class="min-w-0">
         <div class="text-[13px] sm:text-sm font-semibold tracking-tight leading-none truncate">Yatırım Defteri</div>
         <div id="liveRateBadge" class="text-[9.5px] sm:text-[11px] text-slate-400 mono mt-0.5 tracking-tight whitespace-nowrap">USD: ...</div>
@@ -819,44 +819,20 @@
         </div>
       </div>
 
-      <div id="zReportList" class="space-y-2.5"></div>
-
-      <!-- AYLIK KAR-ZARAR ÖZETİ -->
-      <div class="card p-4 space-y-2">
-        <div class="flex items-center justify-between mb-1">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Aylık Kar-Zarar Özeti (Son 6 Ay)</h2>
-          <button type="button" id="btnToggleMonthly" class="text-xs text-blue-400 hover:underline">Göster / Gizle</button>
-        </div>
-        <div id="monthlyPanel" class="hidden pt-2 border-t border-[#1e2636] space-y-1.5 text-xs">
-          <div id="monthlyTableWrap" class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
-              <thead>
-                <tr class="text-slate-400 border-b border-[#1e2636]">
-                  <th class="pb-1 mono">Ay</th>
-                  <th class="pb-1 mono text-right">Alım</th>
-                  <th class="pb-1 mono text-right">Satış</th>
-                  <th class="pb-1 mono text-right">Temettü</th>
-                  <th class="pb-1 mono text-right">Kâr/Zarar</th>
-                </tr>
-              </thead>
-              <tbody id="monthlyTableBody"></tbody>
-            </table>
+      <!-- İŞLEM GEÇMİŞİ (GÖSTER / GİZLE) -->
+      <div class="card p-4 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">İşlem Geçmişi</h2>
+            <span id="zReportCountBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-[#0d1117] border border-[#1e2636] text-slate-300 mono">0 işlem</span>
           </div>
-          <p class="text-[11px] text-slate-400">Kâr/Zarar = satıştan kazanç + temettü. Elinde duranlar dahil değil.</p>
+          <button type="button" id="btnToggleZList" aria-expanded="false" class="text-xs font-medium text-blue-400 hover:underline shrink-0">Göster</button>
         </div>
+        <div id="zReportList" class="hidden space-y-2 pt-2 border-t border-[#1e2636]"></div>
       </div>
 
-    <!-- YİLLİK ÖZET EKLENDİ -->
-    <div id="yearlySummaryPanel" class="card p-4 text-xs hidden">
-      <div class="flex items-center justify-between mb-2">
-        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Yıllık Özet</span>
-        <span id="yearlySummaryText" class="text-slate-400">Veri yok</span>
-      </div>
-      <div id="yearlyTable" class="overflow-x-auto"></div>
-    </div>
-
-    <!-- KOMİSYON & KURUM MALİYET ANALİZİ -->
-    <div id="commissionAnalysisCard" class="card p-4 space-y-3 text-xs">
+      <!-- KOMİSYON & KURUM MALİYET ANALİZİ -->
+      <div id="commissionAnalysisCard" class="card p-4 space-y-3 text-xs">
       <div class="flex items-center justify-between gap-2">
         <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Komisyon &amp; Kurum Maliyeti</h2>
         <span id="commissionScopeBadge" class="text-[11px] text-slate-400 mono">Tüm işlemler</span>
@@ -876,6 +852,52 @@
         </div>
       </div>
       <div id="commissionByPlatformList" class="space-y-2.5"></div>
+    </div>
+
+    <!-- KASA & YILLIK ÖZET (aylık bütçe + yıllık gerçekleşen işlemler) -->
+    <div id="kasaCard" class="card p-4 space-y-2.5 text-xs">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Kasa &amp; Yıllık Özet</h2>
+          <div class="text-[10px] text-slate-500">Aylık ayrılan bütçe (₺) ve gerçekleşen işlemler</div>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="text-[10px] text-slate-400">Toplam Kasa</div>
+          <div id="kasaGrandTotal" class="mono font-bold text-sm text-emerald-400">₺0,00</div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between bg-[#0d1117] border border-[#1e2636] rounded-xl px-1 py-0.5">
+        <button type="button" id="kasaPrevYear" aria-label="Önceki yıl" class="w-8 h-7 rounded-lg text-slate-300 hover:bg-[#182030] disabled:opacity-30 text-sm">‹</button>
+        <div class="flex items-baseline gap-2">
+          <span id="kasaYearLabel" class="mono font-bold text-xs text-white">2027</span>
+          <span class="text-slate-600">•</span>
+          <span id="kasaYearTotal" class="mono text-xs font-semibold text-emerald-300">₺0,00</span>
+        </div>
+        <button type="button" id="kasaNextYear" aria-label="Sonraki yıl" class="w-8 h-7 rounded-lg text-slate-300 hover:bg-[#182030] disabled:opacity-30 text-sm">›</button>
+      </div>
+
+      <div id="kasaMonthGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5"></div>
+
+      <div class="grid grid-cols-3 gap-1.5 text-center">
+        <div class="bg-[#0d1117] px-1.5 py-1.5 rounded-lg border border-[#1e2636] min-w-0">
+          <div class="text-[10px] text-slate-400">Aylık Ort.</div>
+          <div id="kasaAvgText" class="text-[11px] font-bold mono text-slate-200 mt-0.5 truncate">₺0,00</div>
+        </div>
+        <div class="bg-[#0d1117] px-1.5 py-1.5 rounded-lg border border-[#1e2636] min-w-0">
+          <div id="kasaMaxLabel" class="text-[10px] text-slate-400 truncate">En Yüksek</div>
+          <div id="kasaMaxText" class="text-[11px] font-bold mono text-amber-400 mt-0.5 truncate">—</div>
+        </div>
+        <div class="bg-[#0d1117] px-1.5 py-1.5 rounded-lg border border-[#1e2636] min-w-0">
+          <div class="text-[10px] text-slate-400">Dolu Ay</div>
+          <div id="kasaFilledText" class="text-[11px] font-bold mono text-blue-300 mt-0.5 truncate">0/12</div>
+        </div>
+      </div>
+
+      <div class="pt-2 border-t border-[#1e2636]">
+        <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Yıllara Göre Özet</div>
+        <div id="kasaYearList" class="space-y-1.5"></div>
+      </div>
     </div>
 
   </section> <!-- BÜTÜN section tagının sonu -->
@@ -1186,10 +1208,10 @@
 
   <div id="toast" class="w-max max-w-[92vw] text-center fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-white shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
 
-<script src="js/providers.js?v=51"></script>
-<script src="js/app.js?v=51"></script>
-<script src="js/growth.js?v=51"></script>
-<script src="js/quickadd.js?v=51"></script>
-<script src="js/lock.js?v=51"></script>
+<script src="js/providers.js?v=54"></script>
+<script src="js/app.js?v=54"></script>
+<script src="js/growth.js?v=54"></script>
+<script src="js/quickadd.js?v=54"></script>
+<script src="js/lock.js?v=54"></script>
 </body>
 </html>
